@@ -2,8 +2,9 @@
 
 **Open**
 
-First decide what the player places in a single production chain. Compare a facility with configurable ports against individually placed machines. Observe whether layout changes an outcome the player cares about.
-
-Then decide starting technology, trade access, settlement autonomy and whether competitors develop alongside the player. Compare regional travel times against project duration before choosing map scale or clock speeds.
-
-Still open — programming interface, simulation granularity, engine, language, target platforms, licensing and contribution terms. Direct component design is deferred. No era list or space program is a release commitment.
+- Before implementation, confirm the engine, language, development platform and available build tools. Unreal Engine 5 with C++ is the leading candidate.
+- Playtest camera perspective and interaction reach. Which actions require the character on site? Which can be managed remotely?
+- Compare free placement, grid alignment and connection snapping. What happens to soil when leveling a site?
+- Determine trade access, settlement autonomy, competing industries and how the first workers arrive.
+- Measure travel times and simulation costs as settlements expand. Leave world dimensions and entity limits open.
+- Decide programming interfaces, pause controls, PvE threats, multiplayer scope, licensing and contribution terms later.

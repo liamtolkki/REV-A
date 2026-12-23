@@ -1,0 +1,26 @@
+# Prototype roadmap
+
+**Proposed** — Versions describe playable checkpoints. No release dates or scale limits are set.
+
+## 0.0.1 — From empty hands to a tool
+
+1. Spawn a controllable character on a flat map with an empty inventory. Place loose stones, sticks, plant fiber and a tree within walking distance.
+2. Show what can be gathered and how much is held. A depleted pickup cannot be collected twice.
+3. Craft a stone axe over time. Test a missing ingredient, a successful craft and a save halfway through. Reloading must preserve progress and consume exactly one recipe.
+4. Equip the axe and harvest wood from the tree. Verify that bare hands cannot produce the same result. Save and reload to confirm the inventory and harvested state persist.
+
+Record time to first tool and any point where the player cannot tell what to do next. Keep the recipe and timing adjustable.
+
+## Later checkpoints
+
+| Version | Playable check |
+| --- | --- |
+| 0.0.2 | Place and reuse a custom building shell. |
+| 0.0.3 | Extract ore and process it into usable metal. |
+| 0.0.4 | Place a machine and diagnose a blocked output. |
+| 0.0.5 | Supply power and recover from an interruption. |
+| 0.0.6 | Connect machines with automated transport. |
+| 0.0.7 | Route byproducts through the [slag yard experiment](HANDOFF.md). |
+| 0.1.0 | Operate the integrated chain, resolve a stoppage and resume from a save. |
+
+Defer procedural landscapes, detailed graphics and PvE until the basic loop works. Revisit multiplayer separately.

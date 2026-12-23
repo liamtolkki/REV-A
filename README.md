@@ -2,7 +2,7 @@
 
 *Engineer a civilization.*
 
-Start with a settlement and trace every piece of infrastructure back to its source. Survey a deposit, build a mine, route its output through a refinery and put the finished material to work. Eventually the transformer feeding a new neighborhood might carry your company's name and part number.
+Start empty-handed on Earth. Gather loose materials, make your first tools and eventually build an industrial settlement. Survey a deposit, build a mine, route its output through a refinery and put the finished material to work. Eventually the transformer feeding a new neighborhood might carry your company's name and part number.
 
 A steel mill can supply a nearby cement works with processed slag. Finish a major construction project and demand drops. Now the slag yard is filling up, and steel production could stop. Find a buyer, change the freight schedule or write a service that responds before storage runs out.
 
@@ -15,4 +15,4 @@ A steel mill can supply a nearby cement works with processed slag. Finish a majo
 
 **Predevelopment.** This repository contains design documents. There is no executable, build or test suite yet.
 
-[Start with the handoff](docs/HANDOFF.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)
+[Start with the handoff](docs/HANDOFF.md) · [Prototype roadmap](docs/roadmap.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)

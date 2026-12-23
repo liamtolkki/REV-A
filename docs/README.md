@@ -2,9 +2,10 @@
 
 [Developer handoff](HANDOFF.md) · [Repository](../README.md)
 
-## Overview
+## Prototype
 
-- [Rev. A design index](README.md)
+- [Roadmap and acceptance checks](roadmap.md)
+- [Asset standards](technical/asset-standards.md)
 
 ## Automation
 
@@ -15,6 +16,7 @@
 
 ## Decisions
 
+- [0002 — Player, world and work](decisions/0002-player-and-world.md)
 - [0001 — Abstracted engineering](decisions/0001-abstracted-engineering.md)
 - [Decision records](decisions/README.md)
 
@@ -33,6 +35,7 @@
 
 ## Gameplay
 
+- [Construction and machine placement](gameplay/construction.md)
 - [Settlement growth](gameplay/civilization.md)
 - [Core gameplay loop](gameplay/core-gameplay-loop.md)
 - [Economy and investment](gameplay/economy.md)
