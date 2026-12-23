@@ -4,9 +4,11 @@
 
 Read the [vision](vision.md), [principles](design-principles.md), [decisions](decisions/README.md) and [roadmap](roadmap.md). The empty-handed opening is accepted. The axe recipe and timing remain proposals. See [open questions](open-questions.md) and the [full index](README.md).
 
-## Next development session
+## M002 in preparation
 
-M002 covers the [standalone simulation core](technical/simulation-architecture.md). Start with deterministic time and an empty inventory. Test gathering a single pickup exactly once without launching Unreal. Later connect the same rules to a flat map and a controllable character using [simple assets](technical/asset-standards.md). Camera mode remains open.
+The [standalone C++20 library](../Simulation/README.md) builds independently with CMake. The first clock test passed in Debug and Release. No Unreal integration or gameplay rules exist yet.
+
+Next, implement the [single-pickup test](technical/simulation-architecture.md) with an empty inventory, a stable resource ID and one item. Then test blocked work and save/reload against the same material totals. Later connect the rules to a flat map and a controllable character using [simple assets](technical/asset-standards.md). Camera mode remains open.
 
 ## Later industrial experiment — the slag yard
 

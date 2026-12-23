@@ -72,6 +72,7 @@
 ## Technical
 
 - [Windows build and project checks](technical/build.md)
+- [Standalone simulation build and tests](../Simulation/README.md)
 - [Candidate mathematical models](technical/mathematical-models.md)
 - [Performance experiments](technical/performance-considerations.md)
 - [Simulation architecture](technical/simulation-architecture.md)

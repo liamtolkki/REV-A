@@ -27,3 +27,6 @@ Desktop.ini
 *.VC.opendb
 *.xcodeproj/
 *.xcworkspace/
+
+# Standalone simulation build tree
+/Simulation/build/

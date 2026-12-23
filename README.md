@@ -15,4 +15,6 @@ A steel mill can supply a nearby cement works with processed slag. Finish a majo
 
 **Prototype development.** M001 establishes the [blank Unreal Engine 5.9 C++ project](RevA/RevA.uproject). Follow the [Windows build guide](docs/technical/build.md) to compile and open it. The gameplay described above is planned.
 
+M002 starts with a [standalone C++20 library and tests](Simulation/README.md). You can run the clock tests without installing Unreal.
+
 [Start with the handoff](docs/HANDOFF.md) · [Prototype roadmap](docs/roadmap.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)
