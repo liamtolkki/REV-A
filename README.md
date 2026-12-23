@@ -1,0 +1,18 @@
+# Rev. A
+
+*Engineer a civilization.*
+
+Start with a settlement and trace every piece of infrastructure back to its source. Survey a deposit, build a mine, route its output through a refinery and put the finished material to work. Eventually the transformer feeding a new neighborhood might carry your company's name and part number.
+
+A steel mill can supply a nearby cement works with processed slag. Finish a major construction project and demand drops. Now the slag yard is filling up, and steel production could stop. Find a buyer, change the freight schedule or write a service that responds before storage runs out.
+
+## Design direction
+
+- Build power, water and transport networks with measurable capacity and operating costs.
+- Hire engineers to develop products against a budget and competing requirements. Sell successful designs or deploy them yourself.
+- Train workers, stock spares and dispatch crews. Trace failures back to specific parts and revisions.
+- Automate equipment with logic and local controllers, then coordinate facilities through scripts.
+
+**Predevelopment.** This repository contains design documents. There is no executable, build or test suite yet.
+
+[Start with the handoff](docs/HANDOFF.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)

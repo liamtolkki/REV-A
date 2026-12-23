@@ -1,0 +1,15 @@
+name: Feature request
+description: Submit a feature request for Rev. A.
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: "What should a player be able to accomplish?"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: "How could we test the idea and what might go wrong?"
+    validations:
+      required: true

@@ -1,0 +1,15 @@
+name: Design proposal
+description: Submit a design proposal for Rev. A.
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: "Which decision does the player make, and what alternatives exist?"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: "How could we test the idea and what might go wrong?"
+    validations:
+      required: true

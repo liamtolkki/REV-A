@@ -1,0 +1,77 @@
+# Rev. A design index
+
+[Developer handoff](HANDOFF.md) · [Repository](../README.md)
+
+## Overview
+
+- [Rev. A design index](README.md)
+
+## Automation
+
+- [Automation](automation/automation-overview.md)
+- [Digital logic](automation/digital-logic.md)
+- [Local controllers](automation/embedded-programming.md)
+- [Service scripting](automation/service-scripting.md)
+
+## Decisions
+
+- [0001 — Abstracted engineering](decisions/0001-abstracted-engineering.md)
+- [Decision records](decisions/README.md)
+
+## Overview
+
+- [Design principles](design-principles.md)
+
+## Engineering
+
+- [Engineering disciplines](engineering/engineering-disciplines.md)
+- [Engineering work orders](engineering/engineering-system.md)
+- [Maintenance and delegation](engineering/maintenance.md)
+- [Project difficulty](engineering/project-difficulty.md)
+- [Reliability and failures](engineering/reliability-and-failures.md)
+- [Research and development](engineering/research-and-development.md)
+
+## Gameplay
+
+- [Settlement growth](gameplay/civilization.md)
+- [Core gameplay loop](gameplay/core-gameplay-loop.md)
+- [Economy and investment](gameplay/economy.md)
+- [Education and workforce](gameplay/education-and-workforce.md)
+- [Progression](gameplay/progression.md)
+- [World generation and exploration](gameplay/world-generation.md)
+
+## Overview
+
+- [Glossary](glossary.md)
+
+## Industry
+
+- [Byproducts and recycling](industry/byproducts-and-recycling.md)
+- [Logistics](industry/logistics.md)
+- [Manufacturing](industry/manufacturing.md)
+- [Material processing](industry/material-processing.md)
+- [Products and revisions](industry/product-management.md)
+- [Resource extraction](industry/resource-extraction.md)
+
+## Infrastructure
+
+- [Electrical networks](infrastructure/electrical.md)
+- [Telecommunications](infrastructure/telecommunications.md)
+- [Heat and cooling](infrastructure/thermal.md)
+- [Transportation networks](infrastructure/transportation.md)
+- [Water and sewage](infrastructure/water-and-sewage.md)
+
+## Overview
+
+- [Open questions](open-questions.md)
+
+## Technical
+
+- [Candidate mathematical models](technical/mathematical-models.md)
+- [Performance experiments](technical/performance-considerations.md)
+- [Simulation architecture](technical/simulation-architecture.md)
+- [Timescales](technical/simulation-timescales.md)
+
+## Overview
+
+- [Vision](vision.md)
