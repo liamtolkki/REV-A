@@ -7,6 +7,6 @@ Read [the handoff](docs/HANDOFF.md), [design principles](docs/design-principles.
 - When implementing mechanics, separate simulation from presentation where practical. Document units, timestep assumptions, random inputs and failure conditions. Prefer reproducible scenarios and test boundary cases. Measure scaling before optimizing.
 - Scope edits to the task. Avoid incidental dependencies and never commit credentials, personal paths or private chat transcripts.
 - Update affected docs and relative links with changes. Keep the handoff accurate when milestones, build commands or decisions change.
-- No toolchain has been selected. For documentation changes check links, examples, issue forms and Git whitespace. For code changes run applicable tests and report what was actually verified.
+- See the [build guide](docs/technical/build.md) for the verified Unreal toolchain. For documentation changes check links, examples, issue forms and Git whitespace. For code changes run applicable tests and report what was actually verified.
 
-Start with the [prototype criteria](docs/roadmap.md). Keep the empty-handed start viable on every test seed. Check stalled work and save/reload for lost or duplicated materials. Preserve placement and connection points when replacing models. Measure representative workloads before setting scale limits. Record the verified toolchain and build steps when development begins.
+Start with the [prototype criteria](docs/roadmap.md). Keep the empty-handed start viable on every test seed. Check stalled work and save/reload for lost or duplicated materials. Preserve placement and connection points when replacing models. Measure representative workloads before setting scale limits. Keep the verified toolchain and build steps current.

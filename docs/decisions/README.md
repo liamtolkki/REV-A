@@ -7,3 +7,5 @@ Record decisions that constrain later work. Use the next four-digit number, a de
 [0001 — Abstracted engineering](0001-abstracted-engineering.md)
 
 [0002 — Player, world and work](0002-player-and-world.md)
+
+[0003 — Unreal Engine and standalone simulation](0003-unreal-and-simulation.md)

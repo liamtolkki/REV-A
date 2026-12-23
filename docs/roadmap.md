@@ -2,6 +2,11 @@
 
 **Proposed** — Versions describe playable checkpoints. No release dates or scale limits are set.
 
+## Development milestones toward 0.0.1
+
+- **M001 complete** — [Unreal C++ project and build](technical/build.md), Git LFS and source control hygiene.
+- **M002 next** — [standalone simulation core](technical/simulation-architecture.md). Verify the rules independently before wiring them to the client.
+
 ## 0.0.1 — From empty hands to a tool
 
 1. Spawn a controllable character on a flat map with an empty inventory. Place loose stones, sticks, plant fiber and a tree within walking distance.

@@ -16,6 +16,7 @@
 
 ## Decisions
 
+- [0003 — Unreal Engine and standalone simulation](decisions/0003-unreal-and-simulation.md)
 - [0002 — Player, world and work](decisions/0002-player-and-world.md)
 - [0001 — Abstracted engineering](decisions/0001-abstracted-engineering.md)
 - [Decision records](decisions/README.md)
@@ -70,6 +71,7 @@
 
 ## Technical
 
+- [Windows build and project checks](technical/build.md)
 - [Candidate mathematical models](technical/mathematical-models.md)
 - [Performance experiments](technical/performance-considerations.md)
 - [Simulation architecture](technical/simulation-architecture.md)

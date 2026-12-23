@@ -8,3 +8,22 @@ Desktop.ini
 *.suo
 .env
 .env.local
+
+# Unreal project and plugin outputs
+/RevA/**/Binaries/
+/RevA/**/DerivedDataCache/
+/RevA/**/Intermediate/
+/RevA/**/Saved/
+/RevA/Content/Developers/
+/RevA/Config/DefaultCrypto.ini
+/RevA/Config/DefaultEncryption.ini
+
+# Generated project files
+.vscode/
+.vsconfig
+*.sln
+*.slnx
+*.VC.db
+*.VC.opendb
+*.xcodeproj/
+*.xcworkspace/

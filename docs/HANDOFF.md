@@ -1,12 +1,12 @@
 # Rev. A developer handoff
 
-**Current state** — design only. No engine, executable, dependencies, license, build commands or test harness. Read [vision](vision.md), [principles](design-principles.md), [decision 0001](decisions/0001-abstracted-engineering.md) and [open questions](open-questions.md). Browse the [full index](README.md) by system.
+**M001 complete** — the [blank project](../RevA/RevA.uproject) builds with Unreal Engine 5.9.0 on Windows. Both Win64 Development targets compiled and the editor opened and closed offscreen. See the [build guide](technical/build.md) for commands and limitations. No custom map, character, gameplay or packaged build yet.
 
-Read [decision 0002](decisions/0002-player-and-world.md) and the [roadmap](roadmap.md) next. The empty-handed opening is accepted. The axe recipe and milestone sequence are proposals.
+Read the [vision](vision.md), [principles](design-principles.md), [decisions](decisions/README.md) and [roadmap](roadmap.md). The empty-handed opening is accepted. The axe recipe and timing remain proposals. See [open questions](open-questions.md) and the [full index](README.md).
 
 ## Next development session
 
-Confirm the installed tools and evaluate Unreal Engine 5 with C++. Record versions and reproducible build steps here. Start with a flat map, character movement and one collectible. Verify a pickup changes inventory exactly once, then complete the 0.0.1 checks. Use [simple assets](technical/asset-standards.md). Camera mode and engine remain open.
+M002 covers the [standalone simulation core](technical/simulation-architecture.md). Start with deterministic time and an empty inventory. Test gathering a single pickup exactly once without launching Unreal. Later connect the same rules to a flat map and a controllable character using [simple assets](technical/asset-standards.md). Camera mode remains open.
 
 ## Later industrial experiment — the slag yard
 

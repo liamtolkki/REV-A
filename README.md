@@ -13,6 +13,6 @@ A steel mill can supply a nearby cement works with processed slag. Finish a majo
 - Train workers, stock spares and dispatch crews. Trace failures back to specific parts and revisions.
 - Automate equipment with logic and local controllers, then coordinate facilities through scripts.
 
-**Predevelopment.** This repository contains design documents. There is no executable, build or test suite yet.
+**Prototype development.** M001 establishes the [blank Unreal Engine 5.9 C++ project](RevA/RevA.uproject). Follow the [Windows build guide](docs/technical/build.md) to compile and open it. The gameplay described above is planned.
 
 [Start with the handoff](docs/HANDOFF.md) · [Prototype roadmap](docs/roadmap.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)
