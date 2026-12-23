@@ -1,0 +1,125 @@
+#include "reva/Simulation.h"
+
+namespace reva
+{
+Recipe stoneAxeRecipe()
+{
+    return {{{Item::Stone, 1}, {Item::Stick, 1}, {Item::PlantFiber, 2}},
+            {Item::StoneAxe, 1}, std::chrono::seconds{4}};
+}
+
+std::optional<Stack> Simulation::pickup(PickupId id) const
+{
+    const auto it = state_.pickups.find(id);
+    if (it == state_.pickups.end())
+    {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+bool Simulation::addPickup(PickupId id, Stack stack)
+{
+    return stack.valid() && state_.pickups.emplace(id, stack).second;
+}
+
+GatherResult Simulation::gather(PickupId id)
+{
+    const auto it = state_.pickups.find(id);
+    if (it == state_.pickups.end())
+    {
+        return GatherResult::UnknownPickup;
+    }
+    auto& source = it->second;
+    if (source.quantity == 0)
+    {
+        return GatherResult::Depleted;
+    }
+
+    // Keep room for the active job's output even if gathering continues during a stall.
+    auto next = state_.available;
+    if (!next.add(source) || (state_.craft && !next.canAdd(state_.craft->output)))
+    {
+        return GatherResult::InventoryFull;
+    }
+    state_.available = next;
+    source.quantity = 0;
+    return GatherResult::Gathered;
+}
+
+CraftResult Simulation::startCraft(const Recipe& recipe)
+{
+    if (state_.craft)
+    {
+        return {CraftStatus::Busy};
+    }
+    if (recipe.inputs.empty() || !recipe.output.valid() || recipe.duration <= Duration::zero())
+    {
+        return {CraftStatus::InvalidRecipe};
+    }
+
+    Inventory reserved;
+    for (const Stack input : recipe.inputs)
+    {
+        if (!reserved.add(input))
+        {
+            return {CraftStatus::InvalidRecipe};
+        }
+    }
+
+    // Stage all withdrawals together. A missing ingredient leaves the original stock intact.
+    auto next = state_.available;
+    for (const Stack input : recipe.inputs)
+    {
+        if (!next.remove(input))
+        {
+            return {CraftStatus::MissingIngredient, input.item};
+        }
+    }
+    if (!next.canAdd(recipe.output))
+    {
+        return {CraftStatus::InventoryFull};
+    }
+    state_.available = next;
+    state_.craft = Craft{reserved, recipe.output, recipe.duration};
+    return {CraftStatus::Started};
+}
+
+bool Simulation::setBlocked(bool blocked) noexcept
+{
+    if (!state_.craft)
+    {
+        return false;
+    }
+    state_.craft->blocked = blocked;
+    return true;
+}
+
+bool Simulation::advance(Duration delta) noexcept
+{
+    auto nextClock = state_.clock;
+    if (!nextClock.advance(delta))
+    {
+        return false;
+    }
+    auto& job = state_.craft;
+    if (job && !job->blocked)
+    {
+        if (delta < job->duration - job->progress)
+        {
+            job->progress += delta;
+        }
+        else
+        {
+            // Consume the reservation only when the output has been deposited.
+            if (!state_.available.add(job->output))
+            {
+                return false;
+            }
+            job.reset();
+        }
+    }
+    state_.clock = nextClock;
+    return true;
+}
+}

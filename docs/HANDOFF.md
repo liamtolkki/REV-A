@@ -1,14 +1,18 @@
 # Rev. A developer handoff
 
-**M001 complete** — the [blank project](../RevA/RevA.uproject) builds with Unreal Engine 5.9.0 on Windows. Both Win64 Development targets compiled and the editor opened and closed offscreen. See the [build guide](technical/build.md) for commands and limitations. No custom map, character, gameplay or packaged build yet.
+**M002 complete** — the [standalone C++20 simulation](../Simulation/README.md) supports whole item counts, gathering, timed crafting, blocking, resuming and in-memory snapshots. All five CTest tests passed in Debug and Release on Windows, including a separate MSVC build with warnings treated as errors.
+
+**M001 complete** — the [blank Unreal project](../RevA/RevA.uproject) builds with Unreal Engine 5.9.0 on Windows. Both Win64 Development targets compiled and the editor opened and closed offscreen. See the [build guide](technical/build.md) for commands and limitations. The project has no simulation adapter, custom map, character or packaged build yet.
 
 Read the [vision](vision.md), [principles](design-principles.md), [decisions](decisions/README.md) and [roadmap](roadmap.md). The empty-handed opening is accepted. The axe recipe and timing remain proposals. See [open questions](open-questions.md) and the [full index](README.md).
 
-## M002 in preparation
+## Reproduce M002
 
-The [standalone C++20 library](../Simulation/README.md) builds independently with CMake. The first clock test passed in Debug and Release. No Unreal integration or gameplay rules exist yet.
+Run the [CMake and CTest commands](../Simulation/README.md) from the repository root. The [replay](../Simulation/tests/ReplayTests.cpp) starts empty, rejects a duplicate pickup and a craft without fiber, then reserves ingredients and restores a job halfway through. A one-second stall leaves progress intact. The fixed scenario produces one axe and one spare stick at 5,300 ms. All four update schedules agree. See the [state and timing contract](technical/simulation-architecture.md). Saves currently live only in memory.
 
-Next, implement the [single-pickup test](technical/simulation-architecture.md) with an empty inventory, a stable resource ID and one item. Then test blocked work and save/reload against the same material totals. Later connect the rules to a flat map and a controllable character using [simple assets](technical/asset-standards.md). Camera mode remains open.
+## Next proposed milestone — M003
+
+Connect the [simulation API](../Simulation/include/reva/Simulation.h) to Unreal through a thin adapter. Keep item counts, pickup depletion and job state in the core. Retain fractional milliseconds when converting frame time and dispatch commands in order. Verify the same pickup and crafting sequence through the adapter, rerun standalone tests and build both Unreal targets. Later add a flat map and a controllable character using [simple assets](technical/asset-standards.md). Camera mode remains open.
 
 ## Later industrial experiment — the slag yard
 

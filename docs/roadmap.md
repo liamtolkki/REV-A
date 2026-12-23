@@ -5,7 +5,8 @@
 ## Development milestones toward 0.0.1
 
 - **M001 complete** — [Unreal C++ project and build](technical/build.md), Git LFS and source control hygiene.
-- **M002 in preparation** — the [standalone build and clock test](../Simulation/README.md) work. [Gathering, timed work and snapshot checks](technical/simulation-architecture.md) remain.
+- **M002 complete** — [standalone C++20 simulation](../Simulation/README.md) with [gathering, timed crafting, in-memory snapshots and repeatable replay](technical/simulation-architecture.md).
+- **M003 proposed** — connect the core to Unreal. Reproduce the standalone pickup and craft outcomes through a client adapter before building the playable map.
 
 ## 0.0.1 — From empty hands to a tool
 

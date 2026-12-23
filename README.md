@@ -13,8 +13,8 @@ A steel mill can supply a nearby cement works with processed slag. Finish a majo
 - Train workers, stock spares and dispatch crews. Trace failures back to specific parts and revisions.
 - Automate equipment with logic and local controllers, then coordinate facilities through scripts.
 
-**Prototype development.** M001 establishes the [blank Unreal Engine 5.9 C++ project](RevA/RevA.uproject). Follow the [Windows build guide](docs/technical/build.md) to compile and open it. The gameplay described above is planned.
+**Prototype development.** The [standalone C++20 simulation](Simulation/README.md) can gather loose materials, craft a stone axe over time and restore work from an in-memory snapshot. Run the M002 tests without installing Unreal.
 
-M002 starts with a [standalone C++20 library and tests](Simulation/README.md). You can run the clock tests without installing Unreal.
+The [Unreal Engine 5.9 project](RevA/RevA.uproject) is still blank. Follow the [Windows build guide](docs/technical/build.md) to compile and open it. Connecting the simulation to the client is the next milestone.
 
 [Start with the handoff](docs/HANDOFF.md) · [Prototype roadmap](docs/roadmap.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)
