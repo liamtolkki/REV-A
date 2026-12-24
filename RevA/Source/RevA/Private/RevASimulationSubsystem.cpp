@@ -34,6 +34,16 @@ bool URevASimulationSubsystem::AddPickup(reva::PickupId Id, reva::Stack Stack)
 	return Simulation.addPickup(Id, Stack);
 }
 
+bool URevASimulationSubsystem::AddTree(reva::PickupId Id, reva::Quantity Wood)
+{
+	return Simulation.addTree(Id, Wood);
+}
+
+bool URevASimulationSubsystem::SetAxeEquipped(bool bEquipped)
+{
+	return Simulation.setAxeEquipped(bEquipped);
+}
+
 reva::GatherResult URevASimulationSubsystem::Gather(reva::PickupId Id)
 {
 	const auto Result = Simulation.gather(Id);

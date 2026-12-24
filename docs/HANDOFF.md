@@ -1,5 +1,9 @@
 # Rev. A developer handoff
 
+**M006 complete** — [TestYard](technical/test-yard.md) now supports the full opening from empty hands through timed crafting to wood. The core owns the axe, tree yield and depletion. The [HUD](../RevA/Source/RevA/Private/RevAHUD.cpp) shows missing ingredients, reservations, elapsed work and equipment. The [first tool test](../RevA/Source/RevA/Private/Tests/RevACraftingTests.cpp) restores halfway, checks a stalled job, rejects bare hands and verifies a harvested tree stays depleted after restoration.
+
+M006 verification on Windows covered both Win64 Development builds, three game client tests, two editor tests and six standalone tests in each of Debug and Release. The fixed 60 Hz client first observed a completed axe about six simulation seconds into the scripted run. The four-second recipe, two-metre reach and three wood per tree remain experimental. Saves are in memory only.
+
 **M005 complete** — [TestYard](technical/test-yard.md) has a stone, two sticks and a plant yielding two units of fiber. Press E once per stack. The [HUD](../RevA/Source/RevA/Private/RevAHUD.cpp) shows the nearest eligible target, the action or distance and the three available quantities. Gathering and restoring a snapshot refresh [pickup visibility](../RevA/Source/RevA/Private/RevAPickup.cpp) from the shared simulation.
 
 M005 verification passed on Windows with both Win64 Development builds, two game client tests, two editor tests and five standalone tests in each of Debug and Release. The client captures showed the gathering prompt, distance hint, receipt and final counts.
@@ -16,17 +20,17 @@ Read the [vision](vision.md), [principles](design-principles.md), [decisions](de
 
 ## Reproduce the prototype
 
-Close the editor to release Live Coding. Follow the [Windows build and automation guide](technical/build.md) to fetch LFS assets, build both targets and run `RevA.Gathering` and `RevA.Yard` in separate fresh game clients. The [gathering test](../RevA/Source/RevA/Private/Tests/RevAGatheringTests.cpp) checks blocked and out-of-range attempts, both camera modes, walking while holding E, retries and restoration before and after depletion.
+Close the editor to release Live Coding. Follow the [Windows build and automation guide](technical/build.md) to fetch LFS assets, build both targets and run `RevA.Crafting`, `RevA.Gathering` and `RevA.Yard` in separate fresh game clients. The [gathering test](../RevA/Source/RevA/Private/Tests/RevAGatheringTests.cpp) checks blocked and out-of-range attempts, both camera modes, walking while holding E, retries and restoration before and after depletion.
 
-For a manual check, press Play from the default Player Start. Gather the stone with E, walk forward with W and gather each remaining stack. Switch views with V. Expect one stone, two sticks and two fiber, no pickups left and no change on another E press. Restart play to reset the yard.
+For a manual check, press Play from the default Player Start. Open crafting with C and try F before gathering. Collect the stone with E, walk forward with W and gather each remaining stack. Expect one stone, two sticks and two fiber. Press F with the recipe open. After four seconds, approach the tree to the right and try E with bare hands. Press 1 to equip the axe, then E to harvest. Check for one spare stick, one axe, three wood and a stump. Switch views with V. Restart play to reset the yard.
 
 Run `RevA.Simulation` separately in the editor. The [Unreal replay](../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) compares the world subsystem against a separate core instance. The world time test checks isolation, pause and fractional milliseconds across snapshots. Both use temporary game worlds.
 
 Run the [CMake and CTest commands](../Simulation/README.md) from the repository root. The [replay](../Simulation/tests/ReplayTests.cpp) starts empty, rejects a duplicate pickup and a craft without fiber, then reserves ingredients and restores a job halfway through. A one-second stall leaves progress intact. The fixed scenario produces one axe and one spare stick at 5,300 ms. All four update schedules agree. See the [state and timing contract](technical/simulation-architecture.md). Saves currently live only in memory.
 
-## Next proposed milestone — M006
+## Next proposed milestone — M007
 
-Expose the existing `stoneAxeRecipe()` through the [world subsystem](technical/simulation-architecture.md). Display missing ingredients, reservations and elapsed work. Test a halfway restore and confirm one axe and one spare stick after completion. Add equipment and a harvestable tree, then compare bare hands with the axe. Keep interaction range and camera choice adjustable. Saves remain in memory.
+Add a versioned disk save and player-facing save and load controls. Exercise loading into a fresh session halfway through the job, while blocked and after harvest. Preserve the [simulation state and fractional frame time](technical/simulation-architecture.md), reconcile placed sources by ID and reject invalid data without changing live state. Check that reloading never duplicates an axe or wood. Run the [0.0.1 checks](roadmap.md) with a first-time player and record time to first tool and unclear prompts.
 
 ## Later industrial experiment — the slag yard
 

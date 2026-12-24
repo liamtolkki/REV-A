@@ -1,5 +1,6 @@
 #include "RevAHUD.h"
 
+#include "RevACharacter.h"
 #include "RevAPickup.h"
 #include "RevASimulationSubsystem.h"
 #include "Engine/Canvas.h"
@@ -14,6 +15,7 @@ namespace
 	const FLinearColor Panel(0.007f, 0.019f, 0.031f, 0.93f);
 	const FLinearColor Mint(0.23f, 0.92f, 0.79f);
 	const FLinearColor Amber(1.0f, 0.66f, 0.08f);
+	const FLinearColor Rule(0.24f,0.41f,0.46f,0.55f);
 
 	const TCHAR* ItemName(reva::Item Item)
 	{
@@ -23,6 +25,7 @@ namespace
 		case reva::Item::Stick: return TEXT("Sticks");
 		case reva::Item::PlantFiber: return TEXT("Plant fiber");
 		case reva::Item::StoneAxe: return TEXT("Stone axe");
+		case reva::Item::Wood: return TEXT("Wood");
 		default: return TEXT("Unknown");
 		}
 	}
@@ -32,12 +35,37 @@ void ARevAHUD::ShowGatherResult(reva::GatherResult Result, reva::Stack Stack)
 {
 	if (Result == reva::GatherResult::Gathered)
 	{
-		Feedback = FString::Printf(TEXT("+%lld  %s"), Stack.quantity, ItemName(Stack.item));
+		ShowFeedback(FString::Printf(TEXT("+%lld  %s"), Stack.quantity, ItemName(Stack.item)));
+	}
+	else if (Result == reva::GatherResult::RequiresAxe)
+	{
+		ShowFeedback(TEXT("Axe required"));
 	}
 	else
 	{
-		Feedback = Result == reva::GatherResult::InventoryFull ? TEXT("Inventory full") : TEXT("Already gathered");
+		ShowFeedback(Result == reva::GatherResult::InventoryFull ? TEXT("Inventory full") : TEXT("Already gathered"));
 	}
+}
+
+void ARevAHUD::ShowCraftResult(reva::CraftResult Result)
+{
+	if (Result.missing)
+	{
+		ShowFeedback(FString::Printf(TEXT("Missing %s"), *FString(ItemName(*Result.missing)).ToLower()));
+	}
+	else if (Result.status == reva::CraftStatus::Started)
+	{
+		FeedbackUntil = 0.0;
+	}
+	else
+	{
+		ShowFeedback(Result.status == reva::CraftStatus::InventoryFull ? TEXT("Inventory full") : TEXT("Cannot craft"));
+	}
+}
+
+void ARevAHUD::ShowFeedback(const FString& Message)
+{
+	Feedback = Message;
 	FeedbackUntil = GetWorld()->GetTimeSeconds() + 1.6;
 }
 
@@ -66,6 +94,19 @@ void ARevAHUD::DrawItemIcon(reva::Item Item, float X, float Y, float Scale)
 		Line(0, -2, 0, -8, Wood);
 		Line(-2, 8, 9, -4, Wood, 3);
 	}
+	else if (Item == reva::Item::StoneAxe)
+	{
+		Line(-6, 8, 1, -8, FLinearColor(0.94f,0.49f,0.18f), 3);
+		Line(-3, -8, 8, -3, FLinearColor(0.49f,0.67f,0.78f), 6);
+		Line(9, -6, 6, 1, FLinearColor::White);
+	}
+	else if (Item == reva::Item::Wood)
+	{
+		const FLinearColor Bark(0.84f,0.36f,0.09f);
+		Line(-6, 4, 5, -6, Bark, 9);
+		Line(-7, 3, -5, 5, Amber, 6);
+		Line(-3, 0, 5, -7, Amber, 1);
+	}
 	else
 	{
 		const FLinearColor Leaf(0.48f, 0.87f, 0.21f);
@@ -83,39 +124,130 @@ void ARevAHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
-	const auto* Pawn = PlayerOwner ? PlayerOwner->GetCharacter() : nullptr;
+	const auto* Pawn = PlayerOwner ? Cast<ARevACharacter>(PlayerOwner->GetCharacter()) : nullptr;
 	if (!Canvas || !Host || !Pawn) return;
 
-	const float S = FMath::Min(Canvas->SizeX / 1280.0f, Canvas->SizeY / 720.0f);
-	UFont* Font = GEngine->GetMediumFont();
-	auto Label = [&](const FString& Text, float X, float Y, FLinearColor Color, float Size, float Align = 0.f)
-	{
-		float Width, Height;
-		GetTextSize(Text, Width, Height, Font, Size * S);
-		DrawText(Text, Color, X - Align * Width, Y - Height * 0.5f, Font, Size * S);
-	};
+	HudScale = FMath::Min(Canvas->SizeX / 1280.0f, Canvas->SizeY / 720.0f);
+	const auto& Sim = Host->GetSimulation();
+	DrawInventory(Sim, Pawn->IsRecipeOpen());
+	if (Sim.craft() || Pawn->IsRecipeOpen()) DrawRecipe(Sim, Host->GetAxeRecipe());
+	DrawInteraction(Sim, *Pawn);
+}
 
-	const auto& Stock = Host->GetSimulation().inventory();
-	DrawRect(Panel, 24*S, 24*S, 202*S, 145*S);
+void ARevAHUD::Label(const FString& Text, float X, float Y, FLinearColor Color, float Size, float Align)
+{
+	UFont* Font = GEngine->GetMediumFont();
+	float Width, Height;
+	GetTextSize(Text, Width, Height, Font, Size * HudScale);
+	DrawText(Text, Color, X - Align * Width, Y - Height * 0.5f, Font, Size * HudScale);
+}
+
+void ARevAHUD::Key(const TCHAR* Button, float X, float Y)
+{
+	DrawRect(Amber, X - 12*HudScale, Y - 12*HudScale, 24*HudScale, 24*HudScale);
+	Label(Button, X, Y, FLinearColor::Black, 1.1f, 0.5f);
+}
+
+void ARevAHUD::DrawInventory(const reva::Simulation& Sim, bool bRecipeOpen)
+{
+	const float S = HudScale;
+	const auto& Stock = Sim.inventory();
+	const bool bHasAxe = Stock.count(reva::Item::StoneAxe) > 0;
+	const bool bEquipped = Sim.axeEquipped();
+	DrawRect(Panel, 24*S, 24*S, 214*S, 208*S);
 	DrawRect(Mint, 24*S, 24*S, 4*S, 38*S);
 	Label(TEXT("INVENTORY"), 42*S, 43*S, Mint, 1.05f);
-	DrawRect(FLinearColor(0.24f,0.41f,0.46f,0.55f), 40*S, 62*S, 170*S, S);
+	DrawRect(Rule, 40*S, 62*S, 182*S, S);
 	float Row = 82*S;
-	for (auto Item : {reva::Item::Stone, reva::Item::Stick, reva::Item::PlantFiber})
+	for (auto Item : {reva::Item::Stone, reva::Item::Stick, reva::Item::PlantFiber, reva::Item::Wood, reva::Item::StoneAxe})
 	{
 		DrawItemIcon(Item, 51*S, Row, S);
-		Label(ItemName(Item), 73*S, Row, FLinearColor::White, 1.15f);
+		const bool bHeld = Item == reva::Item::StoneAxe && bEquipped;
+		Label(ItemName(Item), 73*S, Row, bHeld ? Amber : FLinearColor::White, 1.15f);
 		const auto Count = Stock.count(Item);
-		Label(FString::Printf(TEXT("%lld"), Count), 207*S, Row, Count ? Mint : FLinearColor::White, 1.25f, 1);
+		Label(FString::Printf(TEXT("%lld"), Count), 219*S, Row, Count ? Mint : FLinearColor::White, 1.25f, 1);
 		Row += 33*S;
+	}
+	if (bHasAxe)
+	{
+		DrawRect(Panel, 24*S, Row-15*S, 214*S, 39*S);
+		Key(TEXT("1"), 51*S, Row+4*S);
+		Label(bEquipped ? TEXT("Stow axe") : TEXT("Equip axe"), 76*S, Row+4*S, Amber, 1.15f);
+		Row += 39*S;
+	}
+	if (!Sim.craft())
+	{
+		DrawRect(Panel, 24*S, Row-15*S, 214*S, 41*S);
+		Key(TEXT("C"), 51*S, Row+4*S);
+		Label(bRecipeOpen ? TEXT("Close recipe") : TEXT("Crafting"), 76*S, Row+4*S, FLinearColor::White, 1.1f);
+		Row += 41*S;
 	}
 	if (GetWorld()->GetTimeSeconds() < FeedbackUntil)
 	{
-		DrawRect(Panel, 24*S, 175*S, 202*S, 34*S);
-		Label(Feedback, 41*S, 192*S, Mint, 1.1f);
+		DrawRect(Panel, 24*S, Row-9*S, 214*S, 34*S);
+		Label(Feedback, 41*S, Row+8*S, Mint, 1.1f);
 	}
+}
 
-	const auto Target = ARevAPickup::FindTarget(*Pawn);
+void ARevAHUD::DrawRecipe(const reva::Simulation& Sim, const reva::Recipe& Recipe)
+{
+	const float S = HudScale;
+	const auto& Stock = Sim.inventory();
+	const auto& Job = Sim.craft();
+	const float Left = Canvas->SizeX - 330*S;
+	const double Seconds = (Job ? Job->duration : Recipe.duration).count() / 1000.0;
+	DrawRect(Panel, Left, 24*S, 306*S, 266*S);
+	DrawRect(Mint, Left, 24*S, 4*S, 38*S);
+	Label(TEXT("HAND CRAFTING"), Left+18*S, 43*S, Mint, 1.05f);
+	DrawRect(Rule, Left+16*S, 62*S, 274*S, S);
+	const auto Output = Job ? Job->output : Recipe.output;
+	DrawItemIcon(Output.item, Left+30*S, 88*S, S*1.3f);
+	Label(ItemName(Output.item), Left+53*S, 88*S, FLinearColor::White, 1.4f);
+	Label(FString::Printf(TEXT("%.1f s"), Seconds), Left+288*S, 88*S, Mint, 1.15f, 1);
+	Label(TEXT("MATERIALS"), Left+18*S, 121*S, Mint, 0.9f);
+	Label(Job ? TEXT("RESERVED") : TEXT("HAVE / NEED"), Left+288*S, 121*S, Mint, 0.9f, 1);
+	bool bReady = true;
+	float Y = 148*S;
+	for (const auto Input : Recipe.inputs)
+	{
+		const auto Available = Stock.count(Input.item);
+		const bool bMissing = !Job && Available < Input.quantity;
+		bReady &= !bMissing;
+		DrawItemIcon(Input.item, Left+28*S, Y, S);
+		Label(ItemName(Input.item), Left+51*S, Y, FLinearColor::White, 1.1f);
+		const FString Amount = Job ? FString::Printf(TEXT("%lld"), Job->reserved.count(Input.item))
+			: FString::Printf(TEXT("%lld / %lld"), Available, Input.quantity);
+		Label(Amount, Left+288*S, Y, bMissing ? Amber : Mint, 1.1f, 1);
+		Y += 29*S;
+	}
+	DrawRect(Rule, Left+16*S, 228*S, 274*S, S);
+	if (Job)
+	{
+		const double Done = Job->progress.count() / 1000.0;
+		Label(Job->blocked ? TEXT("Blocked") : TEXT("Crafting"), Left+18*S, 249*S, Job->blocked ? Amber : Mint, 1.1f);
+		Label(FString::Printf(TEXT("%.1f / %.1f s"), Done, Seconds), Left+288*S, 249*S, FLinearColor::White, 1.1f, 1);
+		DrawRect(Rule, Left+18*S, 269*S, 270*S, 6*S);
+		DrawRect(Job->blocked ? Amber : Mint, Left+18*S, 269*S, 270*S*Done/Seconds, 6*S);
+	}
+	else if (bReady)
+	{
+		Key(TEXT("F"), Left+30*S, 259*S);
+		Label(TEXT("Craft stone axe"), Left+54*S, 259*S, FLinearColor::White, 1.2f);
+	}
+	else
+	{
+		Label(TEXT("Gather missing materials"), Left+18*S, 259*S, Amber, 1.08f);
+	}
+}
+
+void ARevAHUD::DrawInteraction(const reva::Simulation& Sim, const ARevACharacter& Pawn)
+{
+	const float S = HudScale;
+	UFont* Font = GEngine->GetMediumFont();
+	const auto& Job = Sim.craft();
+	const bool bHasAxe = Sim.inventory().count(reva::Item::StoneAxe) > 0;
+	const bool bEquipped = Sim.axeEquipped();
+	const auto Target = ARevAPickup::FindTarget(Pawn);
 	if (!Target) return;
 	const bool bNear = Target->InReach();
 	const FVector Point = Project(Target->Marker);
@@ -130,18 +262,40 @@ void ARevAHUD::DrawHUD()
 	}
 	const float Center = Canvas->SizeX * 0.5f;
 	const float Y = Canvas->SizeY - 44*S;
-	const FString Name(ItemName(Target->Stack.item));
-	const FString Prompt = bNear
-		? FString::Printf(TEXT("Gather %s  ×%lld"), *Name.ToLower(), Target->Stack.quantity)
-		: FString::Printf(TEXT("%s   ·   %.1f m   ·   Move closer"), *Name, Target->DistanceCm / 100.0);
+	const FString Name = Target->bTree ? TEXT("Tree") : ItemName(Target->Stack.item);
+	const TCHAR* Button = nullptr;
+	FString Prompt;
+	if (!bNear)
+	{
+		Prompt = FString::Printf(TEXT("%s   ·   %.1f m   ·   Move closer"), *Name, Target->DistanceCm / 100.0);
+	}
+	else if (Target->bTree && !bEquipped)
+	{
+		if (bHasAxe)
+		{
+			Button = TEXT("1");
+			Prompt = TEXT("Equip axe to harvest");
+		}
+		else
+		{
+			if (!Job && !Pawn.IsRecipeOpen()) Button = TEXT("C");
+			Prompt = Job ? TEXT("Tree   ·   Waiting for axe") : TEXT("Tree   ·   Stone axe required");
+		}
+	}
+	else
+	{
+		Button = TEXT("E");
+		Prompt = Target->bTree ? FString::Printf(TEXT("Harvest wood  ×%lld"), Target->Stack.quantity)
+			: FString::Printf(TEXT("Gather %s  ×%lld"), *Name.ToLower(), Target->Stack.quantity);
+	}
 	float Width, Height;
 	GetTextSize(Prompt, Width, Height, Font, 1.25f*S);
-	const float Half = Width * 0.5f + (bNear ? 39 : 18)*S;
+	const float Half = Width * 0.5f + (Button ? 39 : 18)*S;
 	DrawRect(Panel, Center - Half, Y - 25*S, 2*Half, 50*S);
-	if (bNear)
+	if (Button)
 	{
 		DrawRect(Amber, Center - Half + 10*S, Y - 15*S, 30*S, 30*S);
-		Label(TEXT("E"), Center - Half + 25*S, Y, FLinearColor::Black, 1.3f, 0.5f);
+		Label(Button, Center - Half + 25*S, Y, FLinearColor::Black, 1.3f, 0.5f);
 	}
-	Label(Prompt, Center + (bNear ? 18 : 0)*S, Y, FLinearColor::White, 1.25f, 0.5f);
+	Label(Prompt, Center + (Button ? 18 : 0)*S, Y, FLinearColor::White, 1.25f, 0.5f);
 }

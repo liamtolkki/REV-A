@@ -18,16 +18,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Editor build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Game build failed' }
 ```
 
-Both targets compiled and linked for M005. [RevA.Build.cs](../../RevA/Source/RevA/RevA.Build.cs) adds the sibling `Simulation/src` directory to the runtime module and makes `Simulation/include` available to that module. Keep both top-level directories together. No CMake build or prebuilt library is needed for Unreal. Run the [standalone tests](../../Simulation/README.md) separately.
+Both targets compiled and linked for M006. [RevA.Build.cs](../../RevA/Source/RevA/RevA.Build.cs) adds the sibling `Simulation/src` directory to the runtime module and makes `Simulation/include` available to that module. Keep both top-level directories together. No CMake build or prebuilt library is needed for Unreal. Run the [standalone tests](../../Simulation/README.md) separately.
 
 If Live Coding blocks the build, save and close the editor before retrying. The editor build warned about the bundled Fab plugin's missing ToolsetRegistry dependency declaration. Building the game target does not cook or package content. To work interactively, open [RevA.uproject](../../RevA/RevA.uproject) after building the editor target. Generated Visual Studio solutions are optional.
 
-## M005 gathering and M004 traversal
+## M006 crafting, M005 gathering and M004 traversal
 
-Run this from the same PowerShell session after the editor build. Each suite starts the default map in a fresh uncooked game client with a fixed 60 Hz timestep. This gives both tests the original spawn, empty inventory and untouched sources. It needs a working graphics device. Omit `-YardScreenshots` to skip captures.
+Run this from the same PowerShell session after the editor build. Each suite starts the default map in a fresh uncooked game client with a fixed 60 Hz timestep, the original spawn, empty inventory and untouched sources. It needs a working graphics device. Omit `-YardScreenshots` to skip captures.
 
 ```powershell
-foreach ($Suite in 'RevA.Gathering', 'RevA.Yard') {
+foreach ($Suite in 'RevA.Crafting', 'RevA.Gathering', 'RevA.Yard') {
     $Report = Join-Path (Split-Path $Project) "Saved/Automation/$Suite-$([guid]::NewGuid())"
     & "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -game -windowed -ResX=1280 -ResY=720 -YardScreenshots -UseFixedTimeStep -fps=60 -unattended -RenderOffscreen -nosound -nop4 -NoSplash -NoLiveCoding "-ExecCmds=Automation RunTests $Suite; SoftQuit" "-ReportExportPath=$Report" -stdout
     if ($LASTEXITCODE -ne 0) { throw "Client automation failed ($LASTEXITCODE)" }
@@ -37,7 +37,11 @@ foreach ($Suite in 'RevA.Gathering', 'RevA.Yard') {
 }
 ```
 
-Expect `RevA.Gathering.Interaction` and `RevA.Yard.Traversal` to pass. The [gathering test](../../RevA/Source/RevA/Private/Tests/RevAGatheringTests.cpp) checks obstruction in both views, range, retries, holding E, visible source counts and snapshot recovery. The [traversal test](../../RevA/Source/RevA/Private/Tests/RevAYardTests.cpp) sends keyboard and mouse events to the possessed character and repositions it between stations. Captures go to `RevA/Saved/Screenshots/WindowsEditor`. Check the prompts and counts in the screenshots against the [yard guide](test-yard.md).
+Expect three passes. Captures go to `RevA/Saved/Screenshots/WindowsEditor`. Compare the prompts, counts and equipment with the [yard guide](test-yard.md).
+
+- [RevA.Crafting.FirstTool](../../RevA/Source/RevA/Private/Tests/RevACraftingTests.cpp) walks the gathering route, attempts an incomplete recipe, checks reservations, blocks work, restores halfway and tests the tree with bare hands and the equipped axe. It checks range, both views, collision, depletion, retries and restored counts.
+- [RevA.Gathering.Interaction](../../RevA/Source/RevA/Private/Tests/RevAGatheringTests.cpp) checks obstruction in both views, range, retries, holding E, visible source counts and snapshot recovery.
+- [RevA.Yard.Traversal](../../RevA/Source/RevA/Private/Tests/RevAYardTests.cpp) sends keyboard and mouse events to the possessed character and repositions it between stations.
 
 ## M003 simulation automation
 

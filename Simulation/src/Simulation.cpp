@@ -15,12 +15,27 @@ std::optional<Stack> Simulation::pickup(PickupId id) const
     {
         return std::nullopt;
     }
-    return it->second;
+    return it->second.stack;
 }
 
 bool Simulation::addPickup(PickupId id, Stack stack)
 {
-    return stack.valid() && state_.pickups.emplace(id, stack).second;
+    return stack.valid() && state_.pickups.emplace(id, Source{stack, false}).second;
+}
+
+bool Simulation::addTree(PickupId id, Quantity wood)
+{
+    return wood > 0 && state_.pickups.emplace(id, Source{{Item::Wood, wood}, true}).second;
+}
+
+bool Simulation::setAxeEquipped(bool equipped) noexcept
+{
+    if (equipped && state_.available.count(Item::StoneAxe) == 0)
+    {
+        return false;
+    }
+    state_.axeEquipped = equipped;
+    return true;
 }
 
 GatherResult Simulation::gather(PickupId id)
@@ -30,10 +45,14 @@ GatherResult Simulation::gather(PickupId id)
     {
         return GatherResult::UnknownPickup;
     }
-    auto& source = it->second;
+    auto& source = it->second.stack;
     if (source.quantity == 0)
     {
         return GatherResult::Depleted;
+    }
+    if (it->second.requiresAxe && !state_.axeEquipped)
+    {
+        return GatherResult::RequiresAxe;
     }
 
     // Keep room for the active job's output even if gathering continues during a stall.
@@ -71,7 +90,8 @@ CraftResult Simulation::startCraft(const Recipe& recipe)
     auto next = state_.available;
     for (const Stack input : recipe.inputs)
     {
-        if (!next.remove(input))
+        // The equipped axe is counted in inventory but cannot also be reserved.
+        if (!next.remove(input) || (state_.axeEquipped && next.count(Item::StoneAxe) == 0))
         {
             return {CraftStatus::MissingIngredient, input.item};
         }

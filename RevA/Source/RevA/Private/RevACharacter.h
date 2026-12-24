@@ -29,6 +29,7 @@ public:
 	virtual void PawnClientRestart() override;
 	virtual void UnPossessed() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	bool IsRecipeOpen() const { return bRecipeOpen; }
 
 protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
@@ -42,6 +43,10 @@ private:
 	void Sprint(const FInputActionValue& Value);
 	void ToggleView();
 	void Gather();
+	void ToggleRecipe();
+	void CraftAxe();
+	void ToggleAxe();
+	bool bRecipeOpen = false;
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Controls;
@@ -49,6 +54,8 @@ private:
 	TObjectPtr<USpringArmComponent> Boom;
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Body;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Axe;
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Arms[2];
 	UPROPERTY()

@@ -1,6 +1,6 @@
 # Test yard
 
-**Implemented through M005.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
+**Implemented through M006.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
 
 | Control | Action |
 | --- | --- |
@@ -10,7 +10,10 @@
 | Left Shift | Hold to sprint |
 | Space | Jump |
 | V | Switch between the right-shoulder camera and eye level |
-| E | Gather the marked stack once |
+| E | Gather the marked stack or harvest the marked tree |
+| C | Open or close the stone axe recipe while idle |
+| F | Start the displayed recipe |
+| 1 | Equip or stow a finished stone axe |
 
 ## Gather the starting materials
 
@@ -22,9 +25,20 @@ The inventory starts at zero. Press E at the starting stripe, then follow the ar
 | 20 | Two sticks | (−6.07, 0.06, 0) | 1 stone, 2 sticks |
 | 30 | Two units of plant fiber | (−3.92, 0.85, 0) | 1 stone, 2 sticks, 2 fiber |
 
-The [pickup actors](../../RevA/Source/RevA/Private/RevAPickup.cpp) use a ground-level origin, local +X forward and no blocking collision. The stone is approximately 0.48 m across, the longest stick is 0.82 m and the tallest leaf is 0.54 m long. Marker heights above the base are 0.35, 0.26 and 0.62 m respectively. The graphics are replaceable independently of the source IDs.
+The [loose pickups](../../RevA/Source/RevA/Private/RevAPickup.cpp) use a ground-level origin, local +X forward and no blocking collision. The stone is approximately 0.48 m across, the longest stick is 0.82 m and the tallest leaf is 0.54 m long. Marker heights above the base are 0.35, 0.26 and 0.62 m respectively. The graphics are replaceable independently of the source IDs.
 
 Face a pickup to select it. The nearest unobstructed source within 9 m and 60° either side of forward wins, with the lower ID breaking ties. Directly underfoot (within 0.4 m horizontally) facing does not matter. A visibility trace runs from the character's eyes to 0.1 m above the source base. Gathering requires the distance from the capsule bottom to the base to be at most 2 m. These rules apply in both views. If a prompt disappears, turn toward the resource and check for a wall.
+
+## Make and use the axe
+
+1. Open the recipe with **C**. The right panel shows how many units you have and need. Missing quantities appear in gold. Pressing **F** too early names the first missing material and consumes nothing. You can keep gathering with the panel open.
+2. When ready, press **F** once. One stone, one stick and two plant fibers move into the reserved column. One spare stick remains in inventory. The progress bar measures four seconds of work. Movement continues. A blocked job holds its inputs and shows its last progress in gold. Blocking and snapshot restoration are exercised through automation.
+3. On completion the panel closes and the inventory shows one axe. Turn toward the tree on the right of the lane by the plant. Walk within 2 m of its base. Try **E** with the axe stowed. The prompt tells you to equip it and the tree stays intact.
+4. Press **1**. The inventory highlights the axe and offers to stow it. The character holds it in the right hand in third person. At eye level the HUD still shows the equipment state. Press **E** to take three wood. Expect a stump, one axe, one stick and three wood. Repeating E gives nothing more.
+
+Tree 40 stands at (−3.90, 3.40, 0) m. Its marker is 1.30 m high. The 0.48 m diameter trunk blocks the player and visibility until harvest. The selection trace ignores only the player and the candidate itself. The canopy, branches and 0.28 m stump have no collision. The [simulation](simulation-architecture.md) owns the yield and equipment state.
+
+The four-second recipe and three-unit harvest are experimental. The fixed 60 Hz [client test](build.md) first observed the axe about six simulation seconds after starting its scripted input sequence, including the missing-material check and walking. Restoring the halfway snapshot rewinds the simulated stall. Human time to first tool and prompt clarity still need a playtest. Restarting Play resets the yard.
 
 ## Walk the course
 

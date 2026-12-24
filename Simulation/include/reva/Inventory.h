@@ -6,7 +6,7 @@
 
 namespace reva
 {
-enum class Item : std::uint8_t { Stone, Stick, PlantFiber, StoneAxe, Count };
+enum class Item : std::uint8_t { Stone, Stick, PlantFiber, StoneAxe, Wood, Count };
 using Quantity = std::int64_t;
 
 struct Stack

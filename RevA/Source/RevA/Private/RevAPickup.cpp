@@ -20,10 +20,13 @@ void ARevAPickup::BeginPlay()
 {
 	Super::BeginPlay();
 	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
-	if (!Host || SourceId <= 0 || !Host->AddPickup(SourceId, InitialStack))
+	const bool bRegistered = Host && SourceId > 0 && (IsA<ARevATree>()
+		? Host->AddTree(SourceId, InitialStack.quantity) : Host->AddPickup(SourceId, InitialStack));
+	if (!bRegistered)
 	{
 		UE_LOG(LogTemp, Error, TEXT("Cannot register pickup %s with ID %d"), *GetName(), SourceId);
 		SetActorHiddenInGame(true);
+		SetActorEnableCollision(false);
 		return;
 	}
 	Host->OnPickupsChanged().AddUObject(this, &ARevAPickup::RefreshVisibility);
@@ -42,7 +45,14 @@ void ARevAPickup::EndPlay(const EEndPlayReason::Type Reason)
 void ARevAPickup::RefreshVisibility()
 {
 	const auto Source = GetWorld()->GetSubsystem<URevASimulationSubsystem>()->GetSimulation().pickup(SourceId);
-	SetActorHiddenInGame(!Source || Source->quantity == 0);
+	SetActorHiddenInGame(!Source);
+	SetActorEnableCollision(Source.has_value());
+	if (Source) SetDepleted(Source->quantity == 0);
+}
+
+void ARevAPickup::SetDepleted(bool bDepleted)
+{
+	SetActorHiddenInGame(bDepleted);
 }
 
 TOptional<FRevAGatherTarget> ARevAPickup::FindTarget(const ACharacter& Player)
@@ -55,7 +65,6 @@ TOptional<FRevAGatherTarget> ARevAPickup::FindTarget(const ACharacter& Player)
 	}
 	const FVector Feet = Player.GetActorLocation() - FVector(0, 0, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	const FVector Eyes = Player.GetPawnViewLocation();
-	const FCollisionQueryParams Trace(NAME_None, false, &Player);
 	TOptional<FRevAGatherTarget> Best;
 	for (TActorIterator<ARevAPickup> It(World); It; ++It)
 	{
@@ -75,6 +84,8 @@ TOptional<FRevAGatherTarget> ARevAPickup::FindTarget(const ACharacter& Player)
 		{
 			continue;
 		}
+		FCollisionQueryParams Trace(NAME_None, false, &Player);
+		Trace.AddIgnoredActor(&Source);
 		if (World->LineTraceTestByChannel(Eyes, Base + FVector(0,0,10), ECC_Visibility, Trace))
 		{
 			continue;
@@ -82,24 +93,26 @@ TOptional<FRevAGatherTarget> ARevAPickup::FindTarget(const ACharacter& Player)
 		const auto Stack = Host->GetSimulation().pickup(Id);
 		if (Stack && Stack->quantity > 0)
 		{
-			Best = FRevAGatherTarget{Id, *Stack, Base + FVector(0,0,Source.MarkerHeight), Distance};
+			Best = FRevAGatherTarget{Id, *Stack, Base + FVector(0,0,Source.MarkerHeight), Distance, Source.IsA<ARevATree>()};
 		}
 	}
 	return Best;
 }
 
-void ARevAPickup::Piece(FName Name, const TCHAR* Shape, const TCHAR* Finish, FVector Center, FVector Size, FRotator Rotation)
+UStaticMeshComponent* ARevAPickup::Piece(FName Name, const TCHAR* Shape, const TCHAR* Finish, FVector Center,
+	FVector Size, FRotator Rotation, USceneComponent* Parent)
 {
 	ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(*(FString(TEXT("/Engine/BasicShapes/")) + Shape));
 	ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(*(FString(TEXT("/Game/Prototype/Materials/MI_")) + Finish));
 	auto* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
-	Part->SetupAttachment(RootComponent);
+	Part->SetupAttachment(Parent ? Parent : GetRootComponent());
 	Part->SetStaticMesh(Mesh.Object);
 	Part->SetMaterial(0, Material.Object);
 	Part->SetRelativeLocationAndRotation(Center, Rotation);
 	Part->SetRelativeScale3D(Size / 100.0);
 	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Part->SetGenerateOverlapEvents(false);
+	return Part;
 }
 
 ARevAStone::ARevAStone()
@@ -132,4 +145,33 @@ ARevAPlantFiber::ARevAPlantFiber()
 		Piece(FName(TEXT("Blade"), Index + 1), TEXT("Sphere"), Index % 2 ? TEXT("Shoot") : TEXT("Leaf"),
 			Center, {5,12,Length}, Rotation);
 	}
+}
+
+ARevATree::ARevATree()
+{
+	InitialStack = {reva::Item::Wood, 3};
+	MarkerHeight = 130;
+	Piece(TEXT("Stump"), TEXT("Cylinder"), TEXT("Bark"), {0,0,14}, {56,56,28}, FRotator::ZeroRotator);
+	Piece(TEXT("Cut"), TEXT("Cylinder"), TEXT("Gold"), {0,0,28}, {44,44,1}, FRotator::ZeroRotator);
+	Standing = CreateDefaultSubobject<USceneComponent>(TEXT("Standing"));
+	Standing->SetupAttachment(RootComponent);
+	Trunk = Piece(TEXT("Trunk"), TEXT("Cylinder"), TEXT("Bark"), {0,0,142}, {48,48,230}, FRotator::ZeroRotator, Standing);
+	Trunk->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Trunk->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	for (int32 Branch = 0; Branch < 4; ++Branch)
+	{
+		const FRotator Tilt(45, 20 + Branch * 102, 0);
+		const FVector Base(0, 0, 145 + Branch * 22);
+		Piece(FName(TEXT("Limb"), Branch+1), TEXT("Cylinder"), TEXT("Bark"),
+			Base + Tilt.RotateVector({0,0,60}), {18,18,120}, Tilt, Standing);
+		Piece(FName(TEXT("Leaves"), Branch+1), TEXT("Sphere"), Branch % 2 ? TEXT("Shoot") : TEXT("Leaf"),
+			Base + Tilt.RotateVector({0,0,120}), {175,190,160}, Tilt, Standing);
+	}
+	Piece(TEXT("Crown"), TEXT("Sphere"), TEXT("Leaf"), {0,0,335}, {220,230,215}, FRotator::ZeroRotator, Standing);
+}
+
+void ARevATree::SetDepleted(bool bDepleted)
+{
+	Standing->SetVisibility(!bDepleted, true);
+	Trunk->SetCollisionEnabled(bDepleted ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryOnly);
 }

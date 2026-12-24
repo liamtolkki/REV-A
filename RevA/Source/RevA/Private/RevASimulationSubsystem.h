@@ -22,6 +22,9 @@ public:
 
 	// Commands execute synchronously in game-thread call order.
 	[[nodiscard]] bool AddPickup(reva::PickupId Id, reva::Stack Stack);
+	[[nodiscard]] bool AddTree(reva::PickupId Id, reva::Quantity Wood);
+	[[nodiscard]] bool SetAxeEquipped(bool bEquipped);
+	const reva::Recipe& GetAxeRecipe() const { return AxeRecipe; }
 	[[nodiscard]] reva::GatherResult Gather(reva::PickupId Id);
 	[[nodiscard]] reva::CraftResult StartCraft(const reva::Recipe& Recipe);
 	[[nodiscard]] bool SetBlocked(bool bBlocked);
@@ -37,6 +40,7 @@ protected:
 
 private:
 	reva::Simulation Simulation;
+	const reva::Recipe AxeRecipe = reva::stoneAxeRecipe();
 	FPickupsChanged PickupsChanged;
 	double FractionalMilliseconds = 0.0;
 };

@@ -9,7 +9,8 @@
 - **M003 complete** — the [Unreal world subsystem](technical/simulation-architecture.md) runs the shared core. [Editor automation](technical/build.md) checks timing, world isolation and the M002 replay.
 - **M004 complete** — the [test yard](technical/test-yard.md) supports walking, sprinting, jumping, collision and switching camera perspectives. The gold line marks a measured two-metre approach to the barrier.
 - **M005 complete** — [interactive gathering](technical/test-yard.md) in both views, with reach and obstruction checks, a pickup prompt and live material counts. The [game client test](technical/build.md) checks retries and snapshot restoration.
-- **M006 proposed** — expose the core's timed stone axe recipe in the client. Show missing inputs and progress, equip the finished tool and test harvesting against a tree.
+- **M006 complete** — [craft and equip a stone axe](technical/test-yard.md), then harvest wood from a tree. The [client test](technical/build.md) checks missing inputs, blocked work, in-memory restoration, equipment and single-use harvesting.
+- **M007 proposed** — save and load across game sessions, then validate the full 0.0.1 loop and record first-time player feedback.
 
 ## 0.0.1 — From empty hands to a tool
 

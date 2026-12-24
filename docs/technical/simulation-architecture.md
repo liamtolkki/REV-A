@@ -10,7 +10,7 @@ Keep simulation independent of camera detail. Compare aggregated and detailed ru
 
 ## M002 — standalone simulation core
 
-**Implemented** — the [standalone library and five tests](../../Simulation/README.md) cover an empty inventory, loose pickups, one timed job, an externally controlled stall and in-memory snapshots. The [public API](../../Simulation/include/reva/Simulation.h) uses no engine types. The host owns the command sequence. The simulation owns the resulting state.
+**Implemented** — the [standalone library and tests](../../Simulation/README.md) cover an empty inventory, loose pickups, one timed job, an externally controlled stall and in-memory snapshots. The [public API](../../Simulation/include/reva/Simulation.h) uses no engine types. The host owns the command sequence. The simulation owns the resulting state.
 
 ### Material accounting
 
@@ -56,7 +56,17 @@ Each [placed pickup](../../RevA/Source/RevA/Private/RevAPickup.h) supplies a pos
 
 The [HUD](../../RevA/Source/RevA/Private/RevAHUD.cpp) reads available counts from the core and queries the nearest eligible source for its prompt. The character reruns the same query on the E press before calling `Gather`. Holding the key cannot repeat the action. The subsystem notifies the actors after successful transfers and snapshot restores. They reread the source quantities, so depleted props disappear and an earlier snapshot can bring them back. The HUD receipt is temporary presentation state.
 
-The query scans three pickup actors. Measure representative workloads before choosing a spatial index for larger worlds.
+## M006 — crafting, equipment and trees
+
+The character sends the subsystem's `GetAxeRecipe()` to `StartCraft` on F while the recipe is open. The HUD reads reserved inputs, elapsed work, duration and the blocked flag from the active job. Opening the recipe, walking and switching camera do not pause game time. The job survives an in-memory restore independently of the panel.
+
+`SetAxeEquipped(true)` requires a completed axe in inventory. The equipment flag refers to one counted axe. A recipe cannot reserve the last equipped axe. Stowing releases that restriction. The character reads equipment on tick and the HUD reads it at draw time.
+
+`AddTree` registers a positive whole wood yield and an axe requirement under a unique pickup ID. `Gather` checks the source and equipment in the core, so even a direct request with a stowed axe returns `RequiresAxe`. A successful harvest transfers the entire yield immediately, leaves the tool intact and sets the source to zero. There is no random yield, wear, regrowth or secondary output. The stump is cosmetic. Failed transfers leave all stock and pending job capacity intact.
+
+Snapshots include equipment, source requirements and remaining quantities. Restoring the source refreshes the trunk's collision and visibility together. Position, camera, recipe panel and transient messages are client state outside the snapshot. The [client test](../../RevA/Source/RevA/Private/Tests/RevACraftingTests.cpp) exercises the input path and the [core test](../../Simulation/tests/HarvestingTests.cpp) compares snapshots before and after harvest.
+
+The yard query scans four source actors. Measure representative workloads before choosing a spatial index for larger worlds.
 
 ## Later experiments
 

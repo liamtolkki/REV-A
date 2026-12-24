@@ -107,11 +107,26 @@ ARevACharacter::ARevACharacter()
 		Part(Name(TEXT("Cuff")), Legs[Side], {0,0,-55}, {21,20,6}, Teal.Object);
 		Part(Name(TEXT("Boot")), Legs[Side], {5,0,-69}, {30,20,16}, Ink.Object);
 	}
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Bark(TEXT("/Game/Prototype/Materials/MI_Bark"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Stone(TEXT("/Game/Prototype/Materials/MI_Steel"));
+	Axe = CreateDefaultSubobject<USceneComponent>(TEXT("Axe"));
+	Axe->SetupAttachment(Arms[1]);
+	Axe->SetRelativeLocationAndRotation({0,0,-51}, FRotator(-59, 31, 0));
+	Part(TEXT("Handle"), Axe, {0,0,13}, {5,5,60}, Bark.Object);
+	Part(TEXT("AxeHead"), Axe, {0,5,36}, {10,26,13}, Stone.Object, true);
+	Part(TEXT("Edge"), Axe, {0,14,36}, {6,11,19}, Stone.Object, true);
+	for (int32 Wrap = 0; Wrap < 3; ++Wrap)
+	{
+		Part(FName(TEXT("Lashing"), Wrap+1), Axe, {0,0,32.0+4*Wrap}, {11,7,2}, Gold.Object);
+	}
 }
 
 void ARevACharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	const bool bEquipped = Host && Host->GetSimulation().axeEquipped();
 	const float Speed = GetVelocity().Size2D();
 	Stride = FMath::Fmod(Stride + Speed * DeltaSeconds * 0.038f, 2.0f * PI);
 	const float Angle = GetCharacterMovement()->IsFalling() ? 18.0f :
@@ -119,7 +134,7 @@ void ARevACharacter::Tick(float DeltaSeconds)
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const float Swing = Side == 0 ? Angle : -Angle;
-		Arms[Side]->SetRelativeRotation(FRotator(-Swing, 0, 0));
+		Arms[Side]->SetRelativeRotation(FRotator(Side == 1 && bEquipped ? 32.f - Swing * 0.4f : -Swing, 0, 0));
 		Legs[Side]->SetRelativeRotation(FRotator(Swing, 0, 0));
 	}
 	const bool bVisible = Boom->TargetArmLength > 0.0f &&
@@ -127,6 +142,10 @@ void ARevACharacter::Tick(float DeltaSeconds)
 	if (Body->IsVisible() != bVisible)
 	{
 		Body->SetVisibility(bVisible, true);
+	}
+	if (Axe->IsVisible() != (bVisible && bEquipped))
+	{
+		Axe->SetVisibility(bVisible && bEquipped, true);
 	}
 }
 
@@ -161,6 +180,9 @@ void ARevACharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Bindings->BindAction(RunAction, ETriggerEvent::Completed, this, &ARevACharacter::Sprint);
 	Bindings->BindAction(Action(EKeys::V), ETriggerEvent::Started, this, &ARevACharacter::ToggleView);
 	Bindings->BindAction(Action(EKeys::E), ETriggerEvent::Started, this, &ARevACharacter::Gather);
+	Bindings->BindAction(Action(EKeys::C), ETriggerEvent::Started, this, &ARevACharacter::ToggleRecipe);
+	Bindings->BindAction(Action(EKeys::F), ETriggerEvent::Started, this, &ARevACharacter::CraftAxe);
+	Bindings->BindAction(Action(EKeys::One), ETriggerEvent::Started, this, &ARevACharacter::ToggleAxe);
 }
 
 void ARevACharacter::PawnClientRestart()
@@ -245,6 +267,40 @@ void ARevACharacter::Gather()
 		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD()))
 		{
 			HUD->ShowGatherResult(Result, Target->Stack);
+		}
+	}
+}
+
+void ARevACharacter::ToggleRecipe()
+{
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (Host && !Host->GetSimulation().craft()) bRecipeOpen = !bRecipeOpen;
+}
+
+void ARevACharacter::CraftAxe()
+{
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!Host || !bRecipeOpen) return;
+	const auto Result = Host->StartCraft(Host->GetAxeRecipe());
+	if (Result.status == reva::CraftStatus::Started) bRecipeOpen = false;
+	if (const auto* Player = Cast<APlayerController>(Controller))
+	{
+		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD())) HUD->ShowCraftResult(Result);
+	}
+}
+
+void ARevACharacter::ToggleAxe()
+{
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!Host) return;
+	const bool bEquip = !Host->GetSimulation().axeEquipped();
+	const bool bSuccess = Host->SetAxeEquipped(bEquip);
+	if (const auto* Player = Cast<APlayerController>(Controller))
+	{
+		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD()))
+		{
+			if (!bSuccess) HUD->ShowFeedback(TEXT("Craft an axe first"));
+			else HUD->ShowFeedback(bEquip ? TEXT("Axe equipped") : TEXT("Axe stowed"));
 		}
 	}
 }

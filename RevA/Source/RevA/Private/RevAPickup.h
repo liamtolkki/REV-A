@@ -13,6 +13,7 @@ struct FRevAGatherTarget
 	reva::Stack Stack;
 	FVector Marker;
 	double DistanceCm;
+	bool bTree;
 
 	bool InReach() const { return DistanceCm <= 200.0; }
 };
@@ -29,7 +30,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-	void Piece(FName Name, const TCHAR* Shape, const TCHAR* Finish, FVector Center, FVector Size, FRotator Rotation);
+	UStaticMeshComponent* Piece(FName Name, const TCHAR* Shape, const TCHAR* Finish, FVector Center, FVector Size,
+		FRotator Rotation, USceneComponent* Parent = nullptr);
+	virtual void SetDepleted(bool bDepleted);
 	reva::Stack InitialStack;
 	double MarkerHeight = 0.0;
 
@@ -62,4 +65,18 @@ class ARevAPlantFiber : public ARevAPickup
 	GENERATED_BODY()
 public:
 	ARevAPlantFiber();
+};
+
+UCLASS()
+class ARevATree final : public ARevAPickup
+{
+	GENERATED_BODY()
+public:
+	ARevATree();
+private:
+	virtual void SetDepleted(bool bDepleted) override;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Standing;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Trunk;
 };
