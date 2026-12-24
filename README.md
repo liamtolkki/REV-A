@@ -15,6 +15,6 @@ A steel mill can supply a nearby cement works with processed slag. Finish a majo
 
 **Prototype development.** The [standalone C++20 simulation](Simulation/README.md) can gather loose materials, craft a stone axe over time and restore work from an in-memory snapshot. Run its tests without installing Unreal.
 
-The [Unreal Engine 5.9 project](RevA/RevA.uproject) now runs the same simulation in each game world. Follow the [Windows build and test guide](docs/technical/build.md) to verify it. The editor still opens an engine template. A playable map, character and interactions are planned.
+The [Unreal Engine 5.9 project](RevA/RevA.uproject) opens on the [test yard](docs/technical/test-yard.md). Follow the [Windows build guide](docs/technical/build.md), then press **Play** in the editor. Use **WASD** to move, the **mouse** to look, **Left Shift** to sprint, **Space** to jump and **V** to switch between third and first person. Each game world runs the shared simulation. Gathering and crafting controls are still planned.
 
 [Start with the handoff](docs/HANDOFF.md) · [Prototype roadmap](docs/roadmap.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)

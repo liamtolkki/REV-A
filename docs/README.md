@@ -5,6 +5,7 @@
 ## Prototype
 
 - [Roadmap and acceptance checks](roadmap.md)
+- [Test yard, controls and measurements](technical/test-yard.md)
 - [Asset standards](technical/asset-standards.md)
 
 ## Automation

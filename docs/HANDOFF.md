@@ -1,22 +1,26 @@
 # Rev. A developer handoff
 
+**M004 complete** — [TestYard](technical/test-yard.md) is the default editor and game map. The character starts empty-handed, walks, sprints, jumps and switches between third and first person. The Win64 Development editor and game targets built successfully. The client traversal test, both Unreal simulation tests and all five standalone tests in Debug and Release passed.
+
 **M003 complete** — the [Unreal world subsystem](../RevA/Source/RevA/Private/RevASimulationSubsystem.h) owns a standalone simulation per game or Play In Editor world. The Win64 Development editor and game targets compiled and linked. Both offscreen automation tests passed with zero reported errors or warnings. All five standalone tests passed in Debug and Release.
 
 **M002 complete** — the [standalone C++20 simulation](../Simulation/README.md) supports whole item counts, gathering, timed crafting, blocking, resuming and in-memory snapshots. All five CTest tests passed in Debug and Release on Windows, including a separate MSVC build with warnings treated as errors.
 
-**M001 complete** — the [Unreal project](../RevA/RevA.uproject) uses Unreal Engine 5.9.0 on Windows. The engine template remains the default map. There is no custom map, character, player-facing interaction or packaged build yet.
+**M001 complete** — the [Unreal project](../RevA/RevA.uproject) uses Unreal Engine 5.9.0 on Windows. The map and material instances are tracked in Git LFS. There is no packaged build yet.
 
 Read the [vision](vision.md), [principles](design-principles.md), [decisions](decisions/README.md) and [roadmap](roadmap.md). The empty-handed opening is accepted. The axe recipe and timing remain proposals. See [open questions](open-questions.md) and the [full index](README.md).
 
-## Reproduce M003 and M002
+## Reproduce the prototype
 
-Close the editor to release Live Coding. Follow the [Windows build and automation guide](technical/build.md) to build both targets and run `RevA.Simulation`. The [Unreal replay](../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) compares the world subsystem against a separate core instance. The world time test checks isolation, pause and fractional milliseconds across snapshots. Both use temporary game worlds.
+Close the editor to release Live Coding. Follow the [Windows build and automation guide](technical/build.md) to fetch LFS assets, build both targets and run `RevA.Yard` in a fresh game client. In the editor, press Play from the default Player Start. Walk with WASD, look with the mouse, hold Left Shift to sprint, jump with Space and press V to change views.
+
+Run `RevA.Simulation` separately in the editor. The [Unreal replay](../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) compares the world subsystem against a separate core instance. The world time test checks isolation, pause and fractional milliseconds across snapshots. Both use temporary game worlds.
 
 Run the [CMake and CTest commands](../Simulation/README.md) from the repository root. The [replay](../Simulation/tests/ReplayTests.cpp) starts empty, rejects a duplicate pickup and a craft without fiber, then reserves ingredients and restores a job halfway through. A one-second stall leaves progress intact. The fixed scenario produces one axe and one spare stick at 5,300 ms. All four update schedules agree. See the [state and timing contract](technical/simulation-architecture.md). Saves currently live only in memory.
 
-## Next proposed milestone — M004
+## Next proposed milestone — M005
 
-Build a flat test map and a controllable character using [simple assets](technical/asset-standards.md). Compare camera perspectives and check movement, collision and reach on foot. Verify a fresh play session starts with an empty inventory. Use the [world subsystem](technical/simulation-architecture.md) for time and inventory. Avoid ticking the core a second time from a character or duplicating pickup state in actors. Check new maps and assets with Git LFS.
+Place loose stones, sticks and fiber within walking distance. Register stable IDs with the [world subsystem](technical/simulation-architecture.md) and show the player available actions and held quantities. Check range and obstruction in both views, then verify a depleted pickup cannot be gathered twice. The yard's two-metre mark is a test reference. Interaction range and camera preference remain open. The character has no inventory of its own.
 
 ## Later industrial experiment — the slag yard
 

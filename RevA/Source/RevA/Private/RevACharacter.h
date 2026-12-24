@@ -1,0 +1,56 @@
+#pragma once
+
+#include "GameFramework/Character.h"
+#include "GameFramework/GameModeBase.h"
+#include "RevACharacter.generated.h"
+
+class UInputMappingContext;
+class USpringArmComponent;
+struct FInputActionValue;
+
+UCLASS()
+class ARevAGameMode final : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	ARevAGameMode();
+	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
+};
+
+UCLASS()
+class ARevACharacter final : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ARevACharacter();
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void PawnClientRestart() override;
+	virtual void UnPossessed() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+protected:
+	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+
+private:
+	void RemoveControls();
+	void MoveForward(const FInputActionValue& Value);
+	void Strafe(const FInputActionValue& Value);
+	void Turn(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
+	void Sprint(const FInputActionValue& Value);
+	void ToggleView();
+
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> Controls;
+	UPROPERTY()
+	TObjectPtr<USpringArmComponent> Boom;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Body;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Arms[2];
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Legs[2];
+	float Stride = 0.0f;
+};
