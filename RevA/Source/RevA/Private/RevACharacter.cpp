@@ -1,5 +1,8 @@
 #include "RevACharacter.h"
 
+#include "RevAHUD.h"
+#include "RevAPickup.h"
+#include "RevASimulationSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -28,6 +31,7 @@ namespace
 ARevAGameMode::ARevAGameMode()
 {
 	DefaultPawnClass = ARevACharacter::StaticClass();
+	HUDClass = ARevAHUD::StaticClass();
 }
 
 void ARevAGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation)
@@ -156,6 +160,7 @@ void ARevACharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Bindings->BindAction(RunAction, ETriggerEvent::Started, this, &ARevACharacter::Sprint);
 	Bindings->BindAction(RunAction, ETriggerEvent::Completed, this, &ARevACharacter::Sprint);
 	Bindings->BindAction(Action(EKeys::V), ETriggerEvent::Started, this, &ARevACharacter::ToggleView);
+	Bindings->BindAction(Action(EKeys::E), ETriggerEvent::Started, this, &ARevACharacter::Gather);
 }
 
 void ARevACharacter::PawnClientRestart()
@@ -224,4 +229,22 @@ void ARevACharacter::ToggleView()
 {
 	Boom->TargetArmLength = Boom->TargetArmLength > 0.0f ? 0.0f : FollowDistance;
 	Boom->SocketOffset = Boom->TargetArmLength > 0.0f ? ShoulderOffset : FVector::ZeroVector;
+}
+
+void ARevACharacter::Gather()
+{
+	const auto Target = ARevAPickup::FindTarget(*this);
+	if (!Target || !Target->InReach())
+	{
+		return;
+	}
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	const auto Result = Host->Gather(Target->Id);
+	if (const auto* Player = Cast<APlayerController>(Controller))
+	{
+		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD()))
+		{
+			HUD->ShowGatherResult(Result, Target->Stack);
+		}
+	}
 }

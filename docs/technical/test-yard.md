@@ -1,6 +1,6 @@
 # Test yard
 
-**Implemented for M004.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
+**Implemented through M005.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
 
 | Control | Action |
 | --- | --- |
@@ -10,6 +10,21 @@
 | Left Shift | Hold to sprint |
 | Space | Jump |
 | V | Switch between the right-shoulder camera and eye level |
+| E | Gather the marked stack once |
+
+## Gather the starting materials
+
+The inventory starts at zero. Press E at the starting stripe, then follow the arrows toward the orange barrier. A white marker and distance tell you to move closer. When the marker turns gold, the prompt shows E, the resource and the amount. Each successful press clears one stack and briefly shows the amount received. Release E before gathering again.
+
+| Source ID | Pickup | Base centre in metres (X, Y, Z) | Inventory after gathering in order |
+| --- | --- | --- | --- |
+| 10 | One stone | (−8.12, 0.49, 0) | 1 stone |
+| 20 | Two sticks | (−6.07, 0.06, 0) | 1 stone, 2 sticks |
+| 30 | Two units of plant fiber | (−3.92, 0.85, 0) | 1 stone, 2 sticks, 2 fiber |
+
+The [pickup actors](../../RevA/Source/RevA/Private/RevAPickup.cpp) use a ground-level origin, local +X forward and no blocking collision. The stone is approximately 0.48 m across, the longest stick is 0.82 m and the tallest leaf is 0.54 m long. Marker heights above the base are 0.35, 0.26 and 0.62 m respectively. The graphics are replaceable independently of the source IDs.
+
+Face a pickup to select it. The nearest unobstructed source within 9 m and 60° either side of forward wins, with the lower ID breaking ties. Directly underfoot (within 0.4 m horizontally) facing does not matter. A visibility trace runs from the character's eyes to 0.1 m above the source base. Gathering requires the distance from the capsule bottom to the base to be at most 2 m. These rules apply in both views. If a prompt disappears, turn toward the resource and check for a wall.
 
 ## Walk the course
 
@@ -17,7 +32,7 @@
 2. Walk into the barrier and turn around. The character stops against it and the follow camera retracts. The body hides when the camera is very close or at eye level.
 3. From the start, take the teal steps on the left to the landing. On the right, walk through the gate and jump the orange rails. Check the perimeter stops outward movement.
 
-The [character and game mode](../../RevA/Source/RevA/Private/RevACharacter.cpp) use Enhanced Input and Unreal character movement. The adapter remains the sole simulation clock and inventory owner. The hard hat and pack are visual parts with no equipment or storage effects. There are no pickups or interaction prompts in M004.
+The [character and game mode](../../RevA/Source/RevA/Private/RevACharacter.cpp) use Enhanced Input and Unreal character movement. The adapter remains the sole simulation clock and inventory owner. The hard hat and pack are visual parts with no equipment or storage effects.
 
 ## Prototype measurements
 

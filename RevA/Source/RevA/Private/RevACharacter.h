@@ -41,6 +41,7 @@ private:
 	void Look(const FInputActionValue& Value);
 	void Sprint(const FInputActionValue& Value);
 	void ToggleView();
+	void Gather();
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Controls;

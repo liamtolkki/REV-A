@@ -18,24 +18,26 @@ if ($LASTEXITCODE -ne 0) { throw 'Editor build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Game build failed' }
 ```
 
-Both targets compiled and linked for M004. [RevA.Build.cs](../../RevA/Source/RevA/RevA.Build.cs) adds the sibling `Simulation/src` directory to the runtime module and makes `Simulation/include` available to that module. Keep both top-level directories together. No CMake build or prebuilt library is needed for Unreal. Run the [standalone tests](../../Simulation/README.md) separately.
+Both targets compiled and linked for M005. [RevA.Build.cs](../../RevA/Source/RevA/RevA.Build.cs) adds the sibling `Simulation/src` directory to the runtime module and makes `Simulation/include` available to that module. Keep both top-level directories together. No CMake build or prebuilt library is needed for Unreal. Run the [standalone tests](../../Simulation/README.md) separately.
 
 If Live Coding blocks the build, save and close the editor before retrying. The editor build warned about the bundled Fab plugin's missing ToolsetRegistry dependency declaration. Building the game target does not cook or package content. To work interactively, open [RevA.uproject](../../RevA/RevA.uproject) after building the editor target. Generated Visual Studio solutions are optional.
 
-## M004 client traversal
+## M005 gathering and M004 traversal
 
-Run this from the same PowerShell session after the editor build. This starts the default map in an uncooked game client with a fixed 60 Hz timestep. It needs a working graphics device. Omit `-YardScreenshots` to skip captures.
+Run this from the same PowerShell session after the editor build. Each suite starts the default map in a fresh uncooked game client with a fixed 60 Hz timestep. This gives both tests the original spawn, empty inventory and untouched sources. It needs a working graphics device. Omit `-YardScreenshots` to skip captures.
 
 ```powershell
-$Report = Join-Path (Split-Path $Project) "Saved/Automation/M004-$([guid]::NewGuid())"
-& "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -game -windowed -ResX=1280 -ResY=720 -YardScreenshots -UseFixedTimeStep -fps=60 -unattended -RenderOffscreen -nosound -nop4 -NoSplash -NoLiveCoding "-ExecCmds=Automation RunTests RevA.Yard; SoftQuit" "-ReportExportPath=$Report" -stdout
-if ($LASTEXITCODE -ne 0) { throw "Client automation failed ($LASTEXITCODE)" }
-$Result = Get-Content -Raw -LiteralPath "$Report/index.json" -ErrorAction Stop | ConvertFrom-Json
-$Result.tests | Select-Object fullTestPath,state,errors,warnings
-if ($Result.succeeded -ne 1 -or $Result.failed -ne 0) { throw 'Expected M004 traversal to pass' }
+foreach ($Suite in 'RevA.Gathering', 'RevA.Yard') {
+    $Report = Join-Path (Split-Path $Project) "Saved/Automation/$Suite-$([guid]::NewGuid())"
+    & "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -game -windowed -ResX=1280 -ResY=720 -YardScreenshots -UseFixedTimeStep -fps=60 -unattended -RenderOffscreen -nosound -nop4 -NoSplash -NoLiveCoding "-ExecCmds=Automation RunTests $Suite; SoftQuit" "-ReportExportPath=$Report" -stdout
+    if ($LASTEXITCODE -ne 0) { throw "Client automation failed ($LASTEXITCODE)" }
+    $Result = Get-Content -Raw -LiteralPath "$Report/index.json" -ErrorAction Stop | ConvertFrom-Json
+    $Result.tests | Select-Object fullTestPath,state,errors,warnings
+    if ($Result.succeeded -ne 1 -or $Result.failed -ne 0) { throw "Expected $Suite to pass" }
+}
 ```
 
-Expect `RevA.Yard.Traversal` to pass. The [client test](../../RevA/Source/RevA/Private/Tests/RevAYardTests.cpp) sends keyboard and mouse events to the possessed character and repositions it between stations. Captures go to `RevA/Saved/Screenshots/WindowsEditor`. See the [yard guide](test-yard.md) for manual checks.
+Expect `RevA.Gathering.Interaction` and `RevA.Yard.Traversal` to pass. The [gathering test](../../RevA/Source/RevA/Private/Tests/RevAGatheringTests.cpp) checks obstruction in both views, range, retries, holding E, visible source counts and snapshot recovery. The [traversal test](../../RevA/Source/RevA/Private/Tests/RevAYardTests.cpp) sends keyboard and mouse events to the possessed character and repositions it between stations. Captures go to `RevA/Saved/Screenshots/WindowsEditor`. Check the prompts and counts in the screenshots against the [yard guide](test-yard.md).
 
 ## M003 simulation automation
 
@@ -67,6 +69,6 @@ Expect initialization and exit, no fatal errors and unchanged project config. Th
 
 ## What belongs in Git
 
-Keep the descriptor, shared configuration, source and authored content. The [yard map](../../RevA/Content/Maps/TestYard.umap) and seven prototype material instances use Git LFS. See [LFS patterns](../../.gitattributes) and [ignored outputs](../../.gitignore). Inspect new assets with `git lfs ls-files` after staging. Keep shared content outside `Content/Developers`.
+Keep the descriptor, shared configuration, source and authored content. The [yard map](../../RevA/Content/Maps/TestYard.umap) and ten prototype material instances use Git LFS. See [LFS patterns](../../.gitattributes) and [ignored outputs](../../.gitignore). Inspect new assets with `git lfs ls-files` after staging. Keep shared content outside `Content/Developers`.
 
 Android File Server is disabled in the descriptor. Its editor plugin can write a generated token into shared engine config. Keep credentials and local paths out of Git. Review staged configuration before committing.

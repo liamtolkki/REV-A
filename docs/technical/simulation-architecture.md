@@ -50,6 +50,14 @@ Use `SaveSnapshot` and `RestoreSnapshot` at the Unreal boundary. They capture th
 
 The [automation tests](../../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) check tick dispatch, pause, isolated worlds and fractional saves. The replay drives the adapter with half-millisecond frames and compares full core snapshots against a separate simulation taking one integer step per interval. It restores halfway, while blocked and after completion. See the [test commands](build.md).
 
+## M005 — gathering in the test yard
+
+Each [placed pickup](../../RevA/Source/RevA/Private/RevAPickup.h) supplies a positive, unique source ID and an initial stack at world start. Invalid or duplicate registrations log an error and hide the rejected actor. The [yard guide](test-yard.md) lists the fixture and the physical selection rules. Placement is fixed, with no random inputs.
+
+The [HUD](../../RevA/Source/RevA/Private/RevAHUD.cpp) reads available counts from the core and queries the nearest eligible source for its prompt. The character reruns the same query on the E press before calling `Gather`. Holding the key cannot repeat the action. The subsystem notifies the actors after successful transfers and snapshot restores. They reread the source quantities, so depleted props disappear and an earlier snapshot can bring them back. The HUD receipt is temporary presentation state.
+
+The query scans three pickup actors. Measure representative workloads before choosing a spatial index for larger worlds.
+
 ## Later experiments
 
 Measure memory and update times with increasing active machine counts before choosing limits. Multiplayer remains outside the prototype.

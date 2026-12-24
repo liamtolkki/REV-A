@@ -29,11 +29,14 @@ public:
 	[[nodiscard]] const reva::Simulation& GetSimulation() const { return Simulation; }
 	[[nodiscard]] FRevASimulationSnapshot SaveSnapshot() const;
 	[[nodiscard]] bool RestoreSnapshot(const FRevASimulationSnapshot& Snapshot);
+	DECLARE_EVENT(URevASimulationSubsystem, FPickupsChanged);
+	FPickupsChanged& OnPickupsChanged() { return PickupsChanged; }
 
 protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type WorldType) const override;
 
 private:
 	reva::Simulation Simulation;
+	FPickupsChanged PickupsChanged;
 	double FractionalMilliseconds = 0.0;
 };

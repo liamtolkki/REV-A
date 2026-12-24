@@ -36,7 +36,12 @@ bool URevASimulationSubsystem::AddPickup(reva::PickupId Id, reva::Stack Stack)
 
 reva::GatherResult URevASimulationSubsystem::Gather(reva::PickupId Id)
 {
-	return Simulation.gather(Id);
+	const auto Result = Simulation.gather(Id);
+	if (Result == reva::GatherResult::Gathered)
+	{
+		PickupsChanged.Broadcast();
+	}
+	return Result;
 }
 
 reva::CraftResult URevASimulationSubsystem::StartCraft(const reva::Recipe& Recipe)
@@ -63,5 +68,6 @@ bool URevASimulationSubsystem::RestoreSnapshot(const FRevASimulationSnapshot& Sn
 	}
 	Simulation = reva::Simulation(Snapshot.Core);
 	FractionalMilliseconds = Remainder;
+	PickupsChanged.Broadcast();
 	return true;
 }

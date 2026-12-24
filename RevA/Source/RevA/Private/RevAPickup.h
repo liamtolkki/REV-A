@@ -1,0 +1,65 @@
+#pragma once
+
+#include "GameFramework/Actor.h"
+#include "reva/Simulation.h"
+#include "RevAPickup.generated.h"
+
+class ACharacter;
+
+// A transient query result, never a second inventory or a cached permission to gather.
+struct FRevAGatherTarget
+{
+	reva::PickupId Id;
+	reva::Stack Stack;
+	FVector Marker;
+	double DistanceCm;
+
+	bool InReach() const { return DistanceCm <= 200.0; }
+};
+
+UCLASS(Abstract)
+class ARevAPickup : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ARevAPickup();
+	static TOptional<FRevAGatherTarget> FindTarget(const ACharacter& Player);
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	void Piece(FName Name, const TCHAR* Shape, const TCHAR* Finish, FVector Center, FVector Size, FRotator Rotation);
+	reva::Stack InitialStack;
+	double MarkerHeight = 0.0;
+
+private:
+	UPROPERTY(EditInstanceOnly, Category="Gathering", meta=(ClampMin="1"))
+	int32 SourceId = 0;
+
+	void RefreshVisibility();
+};
+
+UCLASS()
+class ARevAStone : public ARevAPickup
+{
+	GENERATED_BODY()
+public:
+	ARevAStone();
+};
+
+UCLASS()
+class ARevASticks : public ARevAPickup
+{
+	GENERATED_BODY()
+public:
+	ARevASticks();
+};
+
+UCLASS()
+class ARevAPlantFiber : public ARevAPickup
+{
+	GENERATED_BODY()
+public:
+	ARevAPlantFiber();
+};
