@@ -2,7 +2,7 @@
 
 **Proposed** — Versions describe playable checkpoints. No release dates or scale limits are set.
 
-## Development milestones toward 0.0.1
+## Development milestones
 
 - **M001 complete** — [Unreal C++ project and build](technical/build.md), Git LFS and source control hygiene.
 - **M002 complete** — [standalone C++20 simulation](../Simulation/README.md) with [gathering, timed crafting, in-memory snapshots and repeatable replay](technical/simulation-architecture.md).
@@ -11,7 +11,8 @@
 - **M005 complete** — [interactive gathering](technical/test-yard.md) in both views, with reach and obstruction checks, a pickup prompt and live material counts. The [game client test](technical/build.md) checks retries and snapshot restoration.
 - **M006 complete** — [craft and equip a stone axe](technical/test-yard.md), then harvest wood from a tree. The [client test](technical/build.md) checks missing inputs, blocked work, in-memory restoration, equipment and single-use harvesting.
 - **M007 complete** — [versioned persistent saves](technical/simulation-architecture.md#m007--disk-persistence), backup recovery and K/L controls. The 0.0.1 material loop is covered by standalone, editor and separate game client tests. First-time human playtest feedback remains open.
-- **M008 proposed** — begin the 0.0.2 construction checkpoint with a placeable building shell and persistent placement identity. Record first-time feedback on the 0.0.1 opening.
+- **M008 complete** — [player-placeable building shell](technical/test-yard.md#place-a-shell), configurable dimensions and orientation, authoritative material costs and persistent identity. Schema 2 preserves shells and reads schema 1 saves. The first-time human playtest remains open.
+- **M009 proposed** — complete the 0.0.2 layout experiment by placing and moving prototype equipment inside a shell, clearing access paths and retaining placement identity when the interior is reused.
 
 ## 0.0.1 — From empty hands to a tool
 

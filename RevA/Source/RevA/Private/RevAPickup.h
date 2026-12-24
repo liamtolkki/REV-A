@@ -25,6 +25,7 @@ class ARevAPickup : public AActor
 
 public:
 	ARevAPickup();
+	reva::PickupId GetSourceId() const { return static_cast<reva::PickupId>(SourceId); }
 	static TOptional<FRevAGatherTarget> FindTarget(const ACharacter& Player);
 
 protected:

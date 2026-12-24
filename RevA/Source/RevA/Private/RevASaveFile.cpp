@@ -9,10 +9,11 @@
 namespace
 {
 	constexpr uint32 Magic = 0x41564552; // REVA, little endian
-	constexpr uint32 Version = 1;
+	constexpr uint32 Version = 2;
 	constexpr int64 SaveHeaderBytes = 3 * sizeof(uint32);
 	constexpr int64 MaxFileSize = 1024 * 1024;
 	constexpr uint32 MaxSources = 10000;
+	constexpr uint32 MaxShells = 10000;
 
 	bool TransferFlag(FArchive& Ar, bool& Flag)
 	{
@@ -54,7 +55,45 @@ namespace
 		Source.initialQuantity = Initial;
 	}
 
-	bool TransferState(FArchive& Ar, reva::Simulation::State& Data, double& Fraction)
+	void TransferShell(FArchive& Ar, reva::BuildingId& Id, reva::Shell& Shell)
+	{
+		uint64 Key = Id;
+		int32 X = Shell.plan.x, Y = Shell.plan.y, W = Shell.plan.width, D = Shell.plan.depth, H = Shell.plan.height;
+		uint8 Rotation = Shell.plan.quarterTurns;
+		int64 Wood = Shell.woodUsed;
+		Ar << Key << X << Y << W << D << H << Rotation << Wood;
+		Id = Key;
+		Shell = {{X, Y, W, D, H, Rotation}, Wood};
+	}
+
+	bool TransferShells(FArchive& Ar, std::map<reva::BuildingId, reva::Shell>& Shells)
+	{
+		if (Shells.size() > MaxShells) return false;
+		uint32 Num = static_cast<uint32>(Shells.size());
+		Ar << Num;
+		if (Ar.IsError() || Num > MaxShells) return false;
+		if (Ar.IsLoading())
+		{
+			for (uint32 Index = 0; Index < Num; ++Index)
+			{
+				reva::BuildingId Id = 0;
+				reva::Shell Shell;
+				TransferShell(Ar, Id, Shell);
+				if (Ar.IsError() || !Shells.emplace(Id, Shell).second) return false;
+			}
+		}
+		else
+		{
+			for (auto& [Key, Shell] : Shells)
+			{
+				auto Id = Key;
+				TransferShell(Ar, Id, Shell);
+			}
+		}
+		return !Ar.IsError();
+	}
+
+	bool TransferState(FArchive& Ar, reva::Simulation::State& Data, double& Fraction, uint32 Schema)
 	{
 		int64 Elapsed = Data.clock.elapsed().count();
 		Ar << Elapsed << Fraction;
@@ -99,7 +138,7 @@ namespace
 				TransferSource(Ar, Id, Source);
 			}
 		}
-		return !Ar.IsError();
+		return !Ar.IsError() && (Schema == 1 || TransferShells(Ar, Data.shells));
 	}
 
 	bool Encode(const FRevASimulationSnapshot& Snapshot, TArray<uint8>& Bytes)
@@ -108,7 +147,7 @@ namespace
 		auto Data = Snapshot.Core.data();
 		double Fraction = Snapshot.FractionalMilliseconds;
 		FMemoryWriter Writer(Payload, true);
-		if (!TransferState(Writer, Data, Fraction) || Payload.Num() > MaxFileSize - SaveHeaderBytes) return false;
+		if (!TransferState(Writer, Data, Fraction, Version) || Payload.Num() > MaxFileSize - SaveHeaderBytes) return false;
 		FMemoryWriter File(Bytes, true);
 		uint32 Tag = Magic, Schema = Version, Checksum = FCrc::MemCrc32(Payload.GetData(), Payload.Num());
 		File << Tag << Schema << Checksum;
@@ -127,12 +166,12 @@ namespace
 		FMemoryReader Reader(Bytes, true);
 		uint32 Tag = 0, Schema = 0, Checksum = 0;
 		Reader << Tag << Schema << Checksum;
-		if (Reader.IsError() || Tag != Magic || Schema != Version ||
+		if (Reader.IsError() || Tag != Magic || (Schema != 1 && Schema != Version) ||
 			Checksum != FCrc::MemCrc32(Bytes.GetData() + SaveHeaderBytes, Bytes.Num() - SaveHeaderBytes)) return false;
 
 		reva::Simulation::State Data;
 		double Fraction = 0;
-		if (!TransferState(Reader, Data, Fraction) || Reader.Tell() != Reader.TotalSize()) return false;
+		if (!TransferState(Reader, Data, Fraction, Schema) || Reader.Tell() != Reader.TotalSize()) return false;
 		const auto Snapshot = reva::Simulation::validateSnapshot(Data);
 		if (!Snapshot || !Placed.matchesSources(*Snapshot)) return false;
 		Out = {*Snapshot, Fraction};
@@ -140,10 +179,11 @@ namespace
 	}
 }
 
-ERevASaveResult RevASaveFile::Save(const FString& Path, const FRevASimulationSnapshot& Snapshot)
+ERevASaveResult RevASaveFile::Save(const FString& Path, const FRevASimulationSnapshot& Snapshot,
+	TFunctionRef<bool(const FRevASimulationSnapshot&)> CheckSites)
 {
 	TArray<uint8> Bytes;
-	if (!Encode(Snapshot, Bytes)) return ERevASaveResult::WriteFailed;
+	if (!CheckSites(Snapshot) || !Encode(Snapshot, Bytes)) return ERevASaveResult::WriteFailed;
 	auto& Files = FPlatformFileManager::Get().GetPlatformFile();
 	if (!Files.CreateDirectoryTree(*FPaths::GetPath(Path))) return ERevASaveResult::WriteFailed;
 	const FString Temp = Path + TEXT(".tmp");
@@ -161,7 +201,7 @@ ERevASaveResult RevASaveFile::Save(const FString& Path, const FRevASimulationSna
 	// Retain the last readable save even if promotion fails or the process stops mid-rotation.
 	if (Files.FileExists(*Path))
 	{
-		if (Read(Path, Placed, Check))
+		if (Read(Path, Placed, Check) && CheckSites(Check))
 		{
 			if (Files.FileExists(*Backup) && !Files.DeleteFile(*Backup)) return ERevASaveResult::WriteFailed;
 			if (!Files.MoveFile(*Backup, *Path)) return ERevASaveResult::WriteFailed;
@@ -171,11 +211,12 @@ ERevASaveResult RevASaveFile::Save(const FString& Path, const FRevASimulationSna
 	return Files.MoveFile(*Path, *Temp) ? ERevASaveResult::Saved : ERevASaveResult::WriteFailed;
 }
 
-ERevASaveResult RevASaveFile::Load(const FString& Path, const reva::Simulation& PlacedSources, FRevASimulationSnapshot& Out)
+ERevASaveResult RevASaveFile::Load(const FString& Path, const reva::Simulation& PlacedSources, FRevASimulationSnapshot& Out,
+	TFunctionRef<bool(const FRevASimulationSnapshot&)> CheckSites)
 {
-	if (Read(Path, PlacedSources, Out)) return ERevASaveResult::Loaded;
+	if (Read(Path, PlacedSources, Out) && CheckSites(Out)) return ERevASaveResult::Loaded;
 	const FString Backup = Path + TEXT(".bak");
-	if (Read(Backup, PlacedSources, Out)) return ERevASaveResult::Recovered;
+	if (Read(Backup, PlacedSources, Out) && CheckSites(Out)) return ERevASaveResult::Recovered;
 	auto& Files = FPlatformFileManager::Get().GetPlatformFile();
 	return Files.FileExists(*Path) || Files.FileExists(*Backup) ? ERevASaveResult::Invalid : ERevASaveResult::Missing;
 }

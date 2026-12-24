@@ -5,6 +5,7 @@
 #include "RevAHUD.generated.h"
 
 class ARevACharacter;
+struct FRevAShellPreview;
 
 UCLASS()
 class ARevAHUD final : public AHUD
@@ -20,6 +21,7 @@ public:
 private:
 	void DrawInventory(const reva::Simulation& Sim, bool bRecipeOpen);
 	void DrawRecipe(const reva::Simulation& Sim, const reva::Recipe& Recipe);
+	void DrawBuild(const reva::Simulation& Sim, const FRevAShellPreview& Preview);
 	void DrawInteraction(const reva::Simulation& Sim, const ARevACharacter& Pawn);
 	void Label(const FString& Text, float X, float Y, FLinearColor Color, float Size, float Align = 0.f);
 	void Key(const TCHAR* Button, float X, float Y);

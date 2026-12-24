@@ -33,6 +33,18 @@ std::optional<Simulation::Snapshot> Simulation::validateSnapshot(const State& da
             return std::nullopt;
         }
     }
+    BuildingId previous = 0;
+    for (auto it = data.shells.begin(); it != data.shells.end(); ++it)
+    {
+        const auto& [id, shell] = *it;
+        if (id != previous + 1 || !validShellPlan(shell.plan) || shell.woodUsed != shellWoodCost(shell.plan))
+            return std::nullopt;
+        for (auto other = data.shells.begin(); other != it; ++other)
+        {
+            if (shellsOverlap(shell.plan, other->second.plan)) return std::nullopt;
+        }
+        previous = id;
+    }
     return Snapshot(data);
 }
 

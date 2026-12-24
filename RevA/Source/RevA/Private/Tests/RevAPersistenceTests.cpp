@@ -92,6 +92,17 @@ bool FRevAPersistenceTest::RunTest(const FString& Parameters)
 
 	TArray<uint8> ValidBytes;
 	if (!TestTrue(TEXT("Read committed save"), FFileHelper::LoadFileToArray(ValidBytes, *Path)) || ValidBytes.Num() < 13) return false;
+	// Schema 1 is the exact prefix of schema 2, without the appended shell count/records.
+	TArray<uint8> Legacy = ValidBytes;
+	Legacy.SetNum(Legacy.Num() - sizeof(uint32));
+	Legacy[4] = 1;
+	const uint32 LegacyCrc = FCrc::MemCrc32(Legacy.GetData() + 12, Legacy.Num() - 12);
+	FMemory::Memcpy(Legacy.GetData() + 8, &LegacyCrc, sizeof(LegacyCrc));
+	TestTrue(TEXT("Write schema 1 fixture"), FFileHelper::SaveArrayToFile(Legacy, *Path));
+	Host = Fresh();
+	TestTrue(TEXT("M007 save still loads"), Host->LoadFromDisk(Path) == Loaded);
+	Same(Host, Harvested);
+	TestTrue(TEXT("Schema 1 has empty construction state"), Host->GetSimulation().shells().empty());
 	TArray<uint8> Corrupt = ValidBytes;
 	Corrupt.Last() ^= 0x80;
 	TestTrue(TEXT("Damaged primary"), FFileHelper::SaveArrayToFile(Corrupt, *Path));

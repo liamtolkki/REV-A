@@ -1,6 +1,7 @@
 #pragma once
 
 #include "reva/Inventory.h"
+#include "reva/Construction.h"
 #include "reva/SimulationClock.h"
 
 #include <map>
@@ -60,6 +61,7 @@ public:
         Inventory available;
         bool axeEquipped = false;
         std::optional<Craft> craft;
+        std::map<BuildingId, Shell> shells;
         bool operator==(const State&) const = default;
     };
 
@@ -88,6 +90,7 @@ public:
     [[nodiscard]] const std::optional<Craft>& craft() const noexcept { return state_.craft; }
     [[nodiscard]] std::optional<Stack> pickup(PickupId id) const;
     [[nodiscard]] bool axeEquipped() const noexcept { return state_.axeEquipped; }
+    [[nodiscard]] const std::map<BuildingId, Shell>& shells() const noexcept { return state_.shells; }
 
     [[nodiscard]] bool addPickup(PickupId id, Stack stack);
     [[nodiscard]] bool addTree(PickupId id, Quantity wood);
@@ -96,6 +99,9 @@ public:
     [[nodiscard]] CraftResult startCraft(const Recipe& recipe);
     [[nodiscard]] bool setBlocked(bool blocked) noexcept;
     [[nodiscard]] bool advance(Duration delta) noexcept;
+    // The host supplies the static terrain and obstruction check at command time.
+    [[nodiscard]] PlacementStatus checkShell(const ShellPlan& plan, bool siteClear) const noexcept;
+    [[nodiscard]] PlacementResult placeShell(const ShellPlan& plan, bool siteClear);
 
 private:
     State state_;

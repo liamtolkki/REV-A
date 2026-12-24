@@ -19,6 +19,8 @@ The [Unreal Engine 5.9 project](RevA/RevA.uproject) opens on the [test yard](doc
 
 Open crafting with **C** and press **F** to make a stone axe. After four seconds, press **1** to equip it. Turn right at the plant, walk up to the tree and press **E** to harvest three wood. Press **K** to save your simulation and **L** to reload it, even after restarting Play.
 
+Press **B** to preview a building shell. Move and turn to position it on the flat yard. Use **X**, **Y**, **H** and **R** to change width, depth, height and orientation. Press **G** on a clear site with enough wood to build. The shell and its paid materials persist in the save.
+
 Use **WASD** to move, the **mouse** to look, **Left Shift** to sprint, **Space** to jump and **V** to switch between third and first person.
 
 [Start with the handoff](docs/HANDOFF.md) · [Prototype roadmap](docs/roadmap.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)

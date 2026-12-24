@@ -1,6 +1,6 @@
 # Test yard
 
-**Implemented through M007.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
+**Implemented through M008.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
 
 | Control | Action |
 | --- | --- |
@@ -16,6 +16,10 @@
 | 1 | Equip or stow a finished stone axe |
 | K | Save the current simulation to disk |
 | L | Load the saved simulation or recover the previous valid save |
+| B | Open or close the building shell preview while idle |
+| X / Y / H | Cycle width, depth and height in the preview |
+| R | Rotate the entrance 90° |
+| G | Place the previewed shell |
 
 ## Gather the starting materials
 
@@ -42,9 +46,18 @@ Tree 40 stands at (−3.90, 3.40, 0) m. Its marker is 1.30 m high. The 0.48 m di
 
 The four-second recipe and three-unit harvest are experimental. The fixed 60 Hz [client test](build.md) first observed the axe about six simulation seconds after starting its scripted input sequence, including the missing-material check and walking. Restoring the halfway snapshot rewinds the simulated stall. Human time to first tool and prompt clarity still need a playtest.
 
+## Place a shell
+
+1. After harvesting, move into open space on the deck and press **B**. The outline previews the foundation and shell volume, centred 4.5 m ahead of the character and aligned to the nearest metre. The arrow marks the entrance. Walk and turn to change the centre.
+2. Use **X** and **Y** to choose width and depth from 2, 3 or 4 m. Use **H** to choose a 2 or 3 m height. Press **R** to turn the entrance clockwise in 90° increments. The right panel displays the proposed dimensions, orientation and wood cost. The initial 3 × 2 × 2 m shell costs three wood.
+3. Move the preview over an obstruction to see the red outline and site message. Amber indicates missing wood. A clear, affordable site uses teal. The deck must support the whole footprint at zero elevation. Keep clear of the player, Player Start, live sources, the tree stump, course geometry and other shells.
+4. Press **G** at a clear site. The wood moves from inventory into the shell and the preview closes. Walk through the 1.2 m opening and check the solid floor, rear wall, side walls and roof. The empty interior remains usable for future equipment. Press K, restart Play and press L to restore the same building, orientation and material balance.
+
+The [construction record](simulation-architecture.md#m008--construction) is independent of the visual model. This first experiment uses grid-only placement, primitive panels and an instant material charge. Larger combinations can require more than the starting tree's three wood. Move, demolish, recover materials, build on slopes and reuse inside layouts in later milestones.
+
 ## Save and resume
 
-Press **K** during work or after harvesting. The HUD reports `Game saved` on success. Stop Play, start again, then press **L**. Inventory, equipment, sources, reservations, progress, stalls and elapsed simulation time return to the saved point. Each new session starts empty until you load. The player starts at the default spawn in a new session. Loading within a session keeps the current character position and camera, closes the recipe panel and replaces the simulation state.
+Press **K** during work, after harvesting or after construction. The HUD reports `Game saved` on success. Stop Play, start again, then press **L**. Inventory, equipment, sources, reservations, progress, stalls, elapsed simulation time and placed shells return to the saved point. Each new session starts empty until you load. The player starts at the default spawn in a new session. Loading within a session keeps the current character position and camera, closes the recipe and build panels and replaces the simulation state. If a restored shell intersects the character, the adapter attempts to move the character to Player Start.
 
 There is one manual save per map in `RevA/Saved/SaveGames` with a previous-save backup. Editor Play and the uncooked game share the TestYard slot. If the primary save is invalid or missing, L attempts its backup and reports `Backup loaded` when successful. `No saved game` and `Invalid save` leave the current game running unchanged. The prototype has no autosave, slot picker or player-facing way to create or clear a crafting stall. A recovered backup may rewind to an earlier save. See the [persistence contract](simulation-architecture.md#m007--disk-persistence).
 

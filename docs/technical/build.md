@@ -18,18 +18,18 @@ if ($LASTEXITCODE -ne 0) { throw 'Editor build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Game build failed' }
 ```
 
-Both targets compiled and linked for M007. [RevA.Build.cs](../../RevA/Source/RevA/RevA.Build.cs) adds the sibling `Simulation/src` directory to the runtime module and makes `Simulation/include` available to that module. Keep both top-level directories together. No CMake build or prebuilt library is needed for Unreal. Run the [standalone tests](../../Simulation/README.md) separately.
+Both targets compiled and linked for M008. [RevA.Build.cs](../../RevA/Source/RevA/RevA.Build.cs) adds the sibling `Simulation/src` directory to the runtime module and makes `Simulation/include` available to that module. Keep both top-level directories together. No CMake build or prebuilt library is needed for Unreal. Run the [standalone tests](../../Simulation/README.md) separately.
 
 If Live Coding blocks the build, save and close the editor before retrying. The editor build warned about the bundled Fab plugin's missing ToolsetRegistry dependency declaration. Building the game target does not cook or package content. To work interactively, open [RevA.uproject](../../RevA/RevA.uproject) after building the editor target. Generated Visual Studio solutions are optional.
 
-## M007 persistence, crafting, gathering and traversal
+## M008 construction, persistence, crafting, gathering and traversal
 
 Run this from the same PowerShell session after the editor build. Each suite starts the default map in a fresh uncooked game client with a fixed 60 Hz timestep, the original spawn, empty inventory and untouched sources. It needs a working graphics device. Omit `-YardScreenshots` to skip captures.
 
 ```powershell
-$Run = Join-Path (Split-Path $Project) "Saved/Automation/M007-$([guid]::NewGuid())"
+$Run = Join-Path (Split-Path $Project) "Saved/Automation/M008-$([guid]::NewGuid())"
 $Save = Join-Path $Run 'TestSession.sav'
-foreach ($Suite in 'RevA.Crafting', 'RevA.Persistence', 'RevA.Gathering', 'RevA.Yard') {
+foreach ($Suite in 'RevA.Crafting', 'RevA.Construction', 'RevA.BuildResume', 'RevA.Persistence', 'RevA.Gathering', 'RevA.Yard') {
     $Report = Join-Path $Run $Suite
     & "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -game -windowed -ResX=1280 -ResY=720 -YardScreenshots -UseFixedTimeStep -fps=60 -unattended -RenderOffscreen -nosound -nop4 -NoSplash -NoLiveCoding "-RevATestSavePath=$Save" "-ExecCmds=Automation RunTests $Suite; SoftQuit" "-ReportExportPath=$Report" -stdout
     if ($LASTEXITCODE -ne 0) { throw "Client automation failed ($LASTEXITCODE)" }
@@ -39,10 +39,12 @@ foreach ($Suite in 'RevA.Crafting', 'RevA.Persistence', 'RevA.Gathering', 'RevA.
 }
 ```
 
-Expect four passes. Run crafting before persistence so the second process can load the halfway, blocked and harvested test fixtures. The isolated test paths do not touch the player's save slot. Captures go to `RevA/Saved/Screenshots/WindowsEditor`. Compare the prompts, counts and equipment with the [yard guide](test-yard.md).
+Expect six passes. Run crafting before construction and persistence so each fresh process can load the relevant test fixtures. Construction produces a separate built-shell save for the build resume suite. The isolated test paths keep the player's save slot separate. Captures go to `RevA/Saved/Screenshots/WindowsEditor`. Compare the prompts, counts, equipment and shell footprint with the [yard guide](test-yard.md).
 
 - [RevA.Crafting.FirstTool](../../RevA/Source/RevA/Private/Tests/RevACraftingTests.cpp) walks the gathering route, attempts an incomplete recipe, checks reservations, blocks work, restores halfway and tests the tree with bare hands and the equipped axe. It checks range, both views, collision, depletion, retries, K/L and restored counts.
 - [RevA.Persistence.Resume](../../RevA/Source/RevA/Private/Tests/RevAPersistenceTests.cpp) starts in a new client and loads the halfway, blocked and harvested fixtures with L. It checks reservations, stalled progress, inventory, equipment and depleted resources.
+- [RevA.Construction.Place](../../RevA/Source/RevA/Private/Tests/RevAConstructionTests.cpp) rejects empty-handed and blocked placement, adjusts all dimensions and rotation using input, places the shell, replaces its visual model, checks collision and foundation, saves, rewinds and reloads.
+- [RevA.BuildResume.FreshClient](../../RevA/Source/RevA/Private/Tests/RevAConstructionTests.cpp) loads the built shell in a fresh process, checks paid materials and identity, then reloads it again to check for duplicate actors.
 - [RevA.Gathering.Interaction](../../RevA/Source/RevA/Private/Tests/RevAGatheringTests.cpp) checks obstruction in both views, range, retries, holding E, visible source counts and snapshot recovery.
 - [RevA.Yard.Traversal](../../RevA/Source/RevA/Private/Tests/RevAYardTests.cpp) sends keyboard and mouse events to the possessed character and repositions it between stations.
 
@@ -59,7 +61,7 @@ $Result.tests | Select-Object fullTestPath,state,errors,warnings
 if ($Result.succeeded -ne 3 -or $Result.failed -ne 0) { throw 'Expected all three simulation tests to pass' }
 ```
 
-The [Unreal timing and replay tests](../../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) create temporary game worlds. Expect `RevA.Simulation.WorldTime`, `RevA.Simulation.Replay` and [RevA.Simulation.Persistence](../../RevA/Source/RevA/Private/Tests/RevAPersistenceTests.cpp) to succeed. The persistence test destroys and creates worlds between disk reloads and checks invalid-save rejection and previous-save recovery. Inspect `$Report/index.json` and `RevA/Saved/Logs/RevA.log` for failures. The tests need no authored level or player input.
+The [Unreal timing and replay tests](../../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) create temporary game worlds. Expect `RevA.Simulation.WorldTime`, `RevA.Simulation.Replay` and [RevA.Simulation.Persistence](../../RevA/Source/RevA/Private/Tests/RevAPersistenceTests.cpp) to succeed. The persistence test destroys and creates worlds between disk reloads and checks invalid-save rejection, previous-save recovery and schema 1 compatibility. Inspect `$Report/index.json` and `RevA/Saved/Logs/RevA.log` for failures. The tests need no authored level or player input.
 
 ## Offscreen editor check
 

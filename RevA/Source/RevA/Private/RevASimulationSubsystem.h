@@ -4,6 +4,8 @@
 #include "reva/Simulation.h"
 #include "RevASimulationSubsystem.generated.h"
 
+class ARevAShell;
+
 // Saves include frame time that has not yet reached the core.
 struct FRevASimulationSnapshot
 {
@@ -33,6 +35,8 @@ public:
 	[[nodiscard]] reva::GatherResult Gather(reva::PickupId Id);
 	[[nodiscard]] reva::CraftResult StartCraft(const reva::Recipe& Recipe);
 	[[nodiscard]] bool SetBlocked(bool bBlocked);
+	[[nodiscard]] reva::PlacementStatus CheckShell(const reva::ShellPlan& Plan) const;
+	[[nodiscard]] reva::PlacementResult PlaceShell(const reva::ShellPlan& Plan);
 
 	[[nodiscard]] const reva::Simulation& GetSimulation() const { return Simulation; }
 	[[nodiscard]] FRevASimulationSnapshot SaveSnapshot() const;
@@ -50,6 +54,12 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type WorldType) const override;
 
 private:
+	bool IsShellSiteClear(const reva::ShellPlan& Plan, const reva::Simulation& Candidate, bool bCheckPawn) const;
+	bool CheckSavedSites(const FRevASimulationSnapshot& Snapshot) const;
+	void RefreshShells();
+	void ResolveShellOverlap();
+	UPROPERTY()
+	TMap<uint64, TObjectPtr<ARevAShell>> ShellActors;
 	reva::Simulation Simulation;
 	const reva::Recipe AxeRecipe = reva::stoneAxeRecipe();
 	FPickupsChanged PickupsChanged;

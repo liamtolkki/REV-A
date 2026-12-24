@@ -2,11 +2,18 @@
 
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
+#include "reva/Construction.h"
 #include "RevACharacter.generated.h"
 
 class UInputMappingContext;
 class USpringArmComponent;
 struct FInputActionValue;
+
+struct FRevAShellPreview
+{
+	reva::ShellPlan Plan;
+	reva::PlacementStatus Status;
+};
 
 UCLASS()
 class ARevAGameMode final : public AGameModeBase
@@ -30,6 +37,7 @@ public:
 	virtual void UnPossessed() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	bool IsRecipeOpen() const { return bRecipeOpen; }
+	const TOptional<FRevAShellPreview>& GetShellPreview() const { return Preview; }
 
 protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
@@ -48,7 +56,18 @@ private:
 	void ToggleAxe();
 	void SaveGame();
 	void LoadGame();
+	void ToggleBuild();
+	void RotateShell();
+	void CycleWidth();
+	void CycleDepth();
+	void CycleHeight();
+	void PlaceShell();
+	reva::ShellPlan GetShellPlan() const;
+	void UpdateShellPreview();
 	bool bRecipeOpen = false;
+	bool bBuildOpen = false;
+	reva::ShellPlan ShellDimensions;
+	TOptional<FRevAShellPreview> Preview;
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Controls;

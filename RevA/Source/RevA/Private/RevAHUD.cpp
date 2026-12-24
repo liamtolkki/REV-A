@@ -130,11 +130,50 @@ void ARevAHUD::DrawHUD()
 	HudScale = FMath::Min(Canvas->SizeX / 1280.0f, Canvas->SizeY / 720.0f);
 	const auto& Sim = Host->GetSimulation();
 	DrawInventory(Sim, Pawn->IsRecipeOpen());
-	if (Sim.craft() || Pawn->IsRecipeOpen()) DrawRecipe(Sim, Host->GetAxeRecipe());
+	if (Pawn->GetShellPreview()) DrawBuild(Sim, *Pawn->GetShellPreview());
+	else if (Sim.craft() || Pawn->IsRecipeOpen()) DrawRecipe(Sim, Host->GetAxeRecipe());
 	DrawInteraction(Sim, *Pawn);
 	const float Y = Canvas->SizeY - 43*HudScale;
-	DrawRect(Panel, 24*HudScale, Y-25*HudScale, 214*HudScale, 50*HudScale);
-	Label(TEXT("K  Save     L  Load"), 131*HudScale, Y, FLinearColor::White, 1.1f, 0.5f);
+	DrawRect(Panel, 24*HudScale, Y-25*HudScale, 282*HudScale, 50*HudScale);
+	Label(TEXT("B  Build     K  Save     L  Load"), 165*HudScale, Y, FLinearColor::White, 1.1f, 0.5f);
+}
+
+void ARevAHUD::DrawBuild(const reva::Simulation& Sim, const FRevAShellPreview& Preview)
+{
+	using reva::PlacementStatus;
+	const float S = HudScale;
+	const float Left = Canvas->SizeX - 330*S;
+	const auto& Plan = Preview.Plan;
+	const auto Cost = reva::shellWoodCost(Plan);
+	const auto Wood = Sim.inventory().count(reva::Item::Wood);
+	const bool bReady = Preview.Status == PlacementStatus::Ready;
+	const FLinearColor StatusColor = bReady ? Mint : (Preview.Status == PlacementStatus::MissingWood ? Amber : FLinearColor(1,0.3f,0.25f));
+	DrawRect(Panel, Left, 24*S, 306*S, 322*S);
+	DrawRect(Mint, Left, 24*S, 4*S, 38*S);
+	Label(TEXT("BUILDING SHELL"), Left+18*S, 43*S, Mint, 1.05f);
+	DrawRect(Rule, Left+16*S, 62*S, 274*S, S);
+	const auto Row = [&](const TCHAR* Button, const TCHAR* Name, int32 Value, const TCHAR* Unit, float Y)
+	{
+		Key(Button, Left+30*S, Y*S);
+		Label(Name, Left+54*S, Y*S, FLinearColor::White, 1.1f);
+		Label(FString::Printf(TEXT("%d %s"), Value, Unit), Left+288*S, Y*S, Mint, 1.2f, 1);
+	};
+	Row(TEXT("X"), TEXT("Width"), Plan.width/100, TEXT("m"), 87);
+	Row(TEXT("Y"), TEXT("Depth"), Plan.depth/100, TEXT("m"), 121);
+	Row(TEXT("H"), TEXT("Height"), Plan.height/100, TEXT("m"), 155);
+	Row(TEXT("R"), TEXT("Entrance"), Plan.quarterTurns*90, TEXT("deg"), 189);
+	DrawRect(Rule, Left+16*S, 210*S, 274*S, S);
+	DrawItemIcon(reva::Item::Wood, Left+30*S, 232*S, S);
+	Label(TEXT("Wood"), Left+54*S, 232*S, FLinearColor::White, 1.1f);
+	Label(FString::Printf(TEXT("%lld / %lld"), Wood, Cost), Left+288*S, 232*S, Wood >= Cost ? Mint : Amber, 1.2f, 1);
+	const TCHAR* Status = TEXT("Site obstructed or unsupported");
+	if (bReady) Status = TEXT("Site clear");
+	else if (Preview.Status == PlacementStatus::MissingWood) Status = TEXT("Gather more wood");
+	else if (Preview.Status == PlacementStatus::InvalidPlan) Status = TEXT("Invalid dimensions");
+	Label(Status, Left+18*S, 260*S, StatusColor, 1.05f);
+	Key(TEXT("G"), Left+30*S, 290*S);
+	Label(TEXT("Place shell"), Left+54*S, 290*S, bReady ? FLinearColor::White : StatusColor, 1.15f);
+	Label(TEXT("Move and turn to position"), Left+18*S, 324*S, FLinearColor::White, 1.0f);
 }
 
 void ARevAHUD::Label(const FString& Text, float X, float Y, FLinearColor Color, float Size, float Align)

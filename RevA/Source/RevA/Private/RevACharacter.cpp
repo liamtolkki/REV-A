@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "DrawDebugHelpers.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
@@ -147,6 +148,7 @@ void ARevACharacter::Tick(float DeltaSeconds)
 	{
 		Axe->SetVisibility(bVisible && bEquipped, true);
 	}
+	UpdateShellPreview();
 }
 
 void ARevACharacter::SetupPlayerInputComponent(UInputComponent* Input)
@@ -185,6 +187,12 @@ void ARevACharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Bindings->BindAction(Action(EKeys::One), ETriggerEvent::Started, this, &ARevACharacter::ToggleAxe);
 	Bindings->BindAction(Action(EKeys::K), ETriggerEvent::Started, this, &ARevACharacter::SaveGame);
 	Bindings->BindAction(Action(EKeys::L), ETriggerEvent::Started, this, &ARevACharacter::LoadGame);
+	Bindings->BindAction(Action(EKeys::B), ETriggerEvent::Started, this, &ARevACharacter::ToggleBuild);
+	Bindings->BindAction(Action(EKeys::R), ETriggerEvent::Started, this, &ARevACharacter::RotateShell);
+	Bindings->BindAction(Action(EKeys::X), ETriggerEvent::Started, this, &ARevACharacter::CycleWidth);
+	Bindings->BindAction(Action(EKeys::Y), ETriggerEvent::Started, this, &ARevACharacter::CycleDepth);
+	Bindings->BindAction(Action(EKeys::H), ETriggerEvent::Started, this, &ARevACharacter::CycleHeight);
+	Bindings->BindAction(Action(EKeys::G), ETriggerEvent::Started, this, &ARevACharacter::PlaceShell);
 }
 
 void ARevACharacter::PawnClientRestart()
@@ -276,7 +284,11 @@ void ARevACharacter::Gather()
 void ARevACharacter::ToggleRecipe()
 {
 	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
-	if (Host && !Host->GetSimulation().craft()) bRecipeOpen = !bRecipeOpen;
+	if (Host && !Host->GetSimulation().craft())
+	{
+		bRecipeOpen = !bRecipeOpen;
+		bBuildOpen = false;
+	}
 }
 
 void ARevACharacter::CraftAxe()
@@ -328,10 +340,93 @@ void ARevACharacter::LoadGame()
 	const TCHAR* Message = TEXT("Invalid save");
 	switch (Result)
 	{
-	case ERevASaveResult::Loaded: Message = TEXT("Game loaded"); bRecipeOpen = false; break;
-	case ERevASaveResult::Recovered: Message = TEXT("Backup loaded"); bRecipeOpen = false; break;
+	case ERevASaveResult::Loaded: Message = TEXT("Game loaded"); bRecipeOpen = bBuildOpen = false; break;
+	case ERevASaveResult::Recovered: Message = TEXT("Backup loaded"); bRecipeOpen = bBuildOpen = false; break;
 	case ERevASaveResult::Missing: Message = TEXT("No saved game"); break;
 	default: break;
 	}
 	if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD())) HUD->ShowFeedback(Message);
+}
+
+void ARevACharacter::ToggleBuild()
+{
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (Host && !Host->GetSimulation().craft())
+	{
+		bBuildOpen = !bBuildOpen;
+		bRecipeOpen = false;
+	}
+}
+
+void ARevACharacter::RotateShell()
+{
+	if (bBuildOpen) ShellDimensions.quarterTurns = (ShellDimensions.quarterTurns + 1) % 4;
+}
+
+void ARevACharacter::CycleWidth()
+{
+	if (bBuildOpen) ShellDimensions.width = ShellDimensions.width < 400 ? ShellDimensions.width + 100 : 200;
+}
+
+void ARevACharacter::CycleDepth()
+{
+	if (bBuildOpen) ShellDimensions.depth = ShellDimensions.depth < 400 ? ShellDimensions.depth + 100 : 200;
+}
+
+void ARevACharacter::CycleHeight()
+{
+	if (bBuildOpen) ShellDimensions.height = ShellDimensions.height == 200 ? 300 : 200;
+}
+
+reva::ShellPlan ARevACharacter::GetShellPlan() const
+{
+	auto Plan = ShellDimensions;
+	const FVector Point = GetActorLocation() + GetActorForwardVector()*450;
+	Plan.x = FMath::RoundToInt(Point.X/100)*100;
+	Plan.y = FMath::RoundToInt(Point.Y/100)*100;
+	return Plan;
+}
+
+void ARevACharacter::UpdateShellPreview()
+{
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!bBuildOpen || !Host || Host->GetSimulation().craft())
+	{
+		Preview.Reset();
+		return;
+	}
+	const auto Plan = GetShellPlan();
+	const auto Status = Host->CheckShell(Plan);
+	Preview = FRevAShellPreview{Plan, Status};
+	const FColor Color = Status == reva::PlacementStatus::Ready ? FColor(55,230,175) :
+		(Status == reva::PlacementStatus::MissingWood ? FColor(255,180,30) : FColor(255,65,55));
+	const FVector Base(Plan.x, Plan.y, 0);
+	const FVector Half(reva::shellHalfX(Plan), reva::shellHalfY(Plan), Plan.height/2.0);
+	DrawDebugBox(GetWorld(), Base + FVector(0,0,Half.Z), Half, Color, false, -1, 0, 3);
+	DrawDebugBox(GetWorld(), Base + FVector(0,0,4), FVector(Half.X, Half.Y, 4), Color, false, -1, 0, 3);
+	const FVector Entry = FRotator(0, Plan.quarterTurns*90, 0).Vector();
+	DrawDebugDirectionalArrow(GetWorld(), Base + FVector(0,0,12), Base + FVector(0,0,12) + Entry*(Plan.depth/2.0+55),
+		30, Color, false, -1, 0, 4);
+	const FVector Right(-Entry.Y, Entry.X, 0);
+	const FVector DoorBase = Base + Entry*(Plan.depth/2.0);
+	const FVector DoorLeft = DoorBase - Right*60 + FVector(0,0,8);
+	const FVector DoorRight = DoorBase + Right*60 + FVector(0,0,8);
+	const FVector Rise(0,0,Plan.height-16);
+	DrawDebugLine(GetWorld(), DoorLeft, DoorLeft+Rise, Color, false, -1, 0, 5);
+	DrawDebugLine(GetWorld(), DoorRight, DoorRight+Rise, Color, false, -1, 0, 5);
+	DrawDebugLine(GetWorld(), DoorLeft+Rise, DoorRight+Rise, Color, false, -1, 0, 5);
+}
+
+void ARevACharacter::PlaceShell()
+{
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!bBuildOpen || !Host || Host->GetSimulation().craft()) return;
+	const auto Result = Host->PlaceShell(GetShellPlan());
+	if (Result.status != reva::PlacementStatus::Placed) return; // The live preview explains rejection.
+	bBuildOpen = false;
+	const FString Message = FString::Printf(TEXT("Built shell %llu"), Result.id);
+	if (const auto* Player = Cast<APlayerController>(Controller))
+	{
+		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD())) HUD->ShowFeedback(Message);
+	}
 }

@@ -1,6 +1,14 @@
 #include "RevASimulationSubsystem.h"
 #include "RevASaveFile.h"
+#include "RevAPickup.h"
+#include "RevAShell.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Engine/OverlapResult.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 #include "Misc/Paths.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RevASimulationSubsystem)
@@ -67,6 +75,125 @@ bool URevASimulationSubsystem::SetBlocked(bool bBlocked)
 	return Simulation.setBlocked(bBlocked);
 }
 
+bool URevASimulationSubsystem::IsShellSiteClear(const reva::ShellPlan& Plan, const reva::Simulation& Candidate, bool bCheckPawn) const
+{
+	if (!reva::validShellPlan(Plan)) return false;
+	UWorld* World = GetWorld();
+	const double HalfX = reva::shellHalfX(Plan), HalfY = reva::shellHalfY(Plan);
+	const FVector Base(Plan.x, Plan.y, 0);
+	const auto Covers = [&](const FVector& Point, double Margin)
+	{
+		return FMath::Abs(Point.X - Base.X) < HalfX + Margin && FMath::Abs(Point.Y - Base.Y) < HalfY + Margin;
+	};
+
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(RevAShellSite), false);
+	// Saved source state and canonical shell footprints are checked independently of actor presentation.
+	for (TActorIterator<ARevAPickup> It(World); It; ++It)
+	{
+		const auto Source = Candidate.pickup(It->GetSourceId());
+		if (((Source && Source->quantity > 0) || It->IsA<ARevATree>()) && Covers(It->GetActorLocation(), 50)) return false;
+		Query.AddIgnoredActor(*It);
+	}
+	for (TActorIterator<ARevAShell> It(World); It; ++It) Query.AddIgnoredActor(*It);
+	for (TActorIterator<APlayerStart> It(World); It; ++It)
+	{
+		if (Covers(It->GetActorLocation(), 100)) return false;
+		Query.AddIgnoredActor(*It);
+	}
+	FCollisionObjectQueryParams Objects(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	if (bCheckPawn) Objects.AddObjectTypesToQuery(ECC_Pawn);
+	const FVector Center = Base + FVector(0, 0, Plan.height/2.0+1);
+	const auto Box = FCollisionShape::MakeBox(FVector(HalfX-1, HalfY-1, Plan.height/2.0-1));
+	if (World->OverlapAnyTestByObjectType(Center, FQuat::Identity, Objects, Box, Query)) return false;
+
+	// Require the centre and all four inset corners to rest on the flat, zero-elevation deck.
+	const FCollisionObjectQueryParams Ground(ECC_WorldStatic);
+	for (const FVector& Offset : {FVector::ZeroVector, FVector(HalfX-1, HalfY-1, 0), FVector(HalfX-1, 1-HalfY, 0),
+		FVector(1-HalfX, HalfY-1, 0), FVector(1-HalfX, 1-HalfY, 0)})
+	{
+		FHitResult Hit;
+		const FVector Point = Base + Offset;
+		if (!World->LineTraceSingleByObjectType(Hit, Point + FVector(0,0,10), Point - FVector(0,0,10), Ground, Query)
+			|| FMath::Abs(Hit.ImpactPoint.Z) > 1 || Hit.ImpactNormal.Z < 0.99) return false;
+	}
+	return true;
+}
+
+reva::PlacementStatus URevASimulationSubsystem::CheckShell(const reva::ShellPlan& Plan) const
+{
+	return Simulation.checkShell(Plan, IsShellSiteClear(Plan, Simulation, true));
+}
+
+reva::PlacementResult URevASimulationSubsystem::PlaceShell(const reva::ShellPlan& Plan)
+{
+	const auto Result = Simulation.placeShell(Plan, IsShellSiteClear(Plan, Simulation, true));
+	if (Result.status == reva::PlacementStatus::Placed) RefreshShells();
+	return Result;
+}
+
+bool URevASimulationSubsystem::CheckSavedSites(const FRevASimulationSnapshot& Snapshot) const
+{
+	const reva::Simulation Candidate(Snapshot.Core);
+	for (const auto& [Id, Shell] : Candidate.shells())
+	{
+		if (!IsShellSiteClear(Shell.plan, Candidate, false)) return false;
+	}
+	return true;
+}
+
+void URevASimulationSubsystem::RefreshShells()
+{
+	const auto& Shells = Simulation.shells();
+	for (auto It = ShellActors.CreateIterator(); It; ++It)
+	{
+		const auto Found = Shells.find(It.Key());
+		if (IsValid(It.Value()) && Found != Shells.end() && It.Value()->GetShell() == Found->second) continue;
+		if (IsValid(It.Value()))
+		{
+			It.Value()->SetActorEnableCollision(false);
+			It.Value()->SetActorHiddenInGame(true);
+			It.Value()->Destroy();
+		}
+		It.RemoveCurrent();
+	}
+	for (const auto& [Id, Shell] : Shells)
+	{
+		if (ShellActors.Contains(Id)) continue;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* Actor = GetWorld()->SpawnActor<ARevAShell>(ARevAShell::StaticClass(), FVector(Shell.plan.x, Shell.plan.y, 0),
+			FRotator(0, Shell.plan.quarterTurns*90, 0), Params);
+		if (ensure(Actor))
+		{
+			Actor->Initialize(Id, Shell);
+			ShellActors.Add(Id, Actor);
+		}
+	}
+}
+
+void URevASimulationSubsystem::ResolveShellOverlap()
+{
+	auto* Player = GetWorld()->GetFirstPlayerController();
+	auto* Pawn = Player ? Cast<ACharacter>(Player->GetPawn()) : nullptr;
+	if (!Pawn || Simulation.shells().empty()) return;
+	const auto* Capsule = Pawn->GetCapsuleComponent();
+	TArray<FOverlapResult> Hits;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(RevAShellLoad), false, Pawn);
+	GetWorld()->OverlapMultiByObjectType(Hits, Pawn->GetActorLocation(), FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius()-1,
+		Capsule->GetScaledCapsuleHalfHeight()-1), Query);
+	for (const auto& Hit : Hits)
+	{
+		if (!Cast<ARevAShell>(Hit.GetActor())) continue;
+		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+		{
+			if (Pawn->TeleportTo(It->GetActorLocation(), Pawn->GetActorRotation())) return;
+		}
+		return;
+	}
+}
+
 FRevASimulationSnapshot URevASimulationSubsystem::SaveSnapshot() const
 {
 	return {Simulation.snapshot(), FractionalMilliseconds};
@@ -82,6 +209,8 @@ bool URevASimulationSubsystem::RestoreSnapshot(const FRevASimulationSnapshot& Sn
 	Simulation = reva::Simulation(Snapshot.Core);
 	FractionalMilliseconds = Remainder;
 	PickupsChanged.Broadcast();
+	RefreshShells();
+	ResolveShellOverlap();
 	return true;
 }
 
@@ -95,13 +224,15 @@ FString URevASimulationSubsystem::GetSavePath() const
 
 ERevASaveResult URevASimulationSubsystem::SaveToDisk(const FString& Path)
 {
-	return RevASaveFile::Save(Path, SaveSnapshot());
+	return RevASaveFile::Save(Path, SaveSnapshot(),
+		[this](const FRevASimulationSnapshot& Snapshot) { return CheckSavedSites(Snapshot); });
 }
 
 ERevASaveResult URevASimulationSubsystem::LoadFromDisk(const FString& Path)
 {
 	FRevASimulationSnapshot Candidate;
-	const auto Result = RevASaveFile::Load(Path, Simulation, Candidate);
+	const auto Result = RevASaveFile::Load(Path, Simulation, Candidate,
+		[this](const FRevASimulationSnapshot& Snapshot) { return CheckSavedSites(Snapshot); });
 	if (Result == ERevASaveResult::Loaded || Result == ERevASaveResult::Recovered)
 	{
 		if (!RestoreSnapshot(Candidate)) return ERevASaveResult::Invalid;

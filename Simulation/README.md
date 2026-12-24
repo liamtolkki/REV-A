@@ -26,7 +26,7 @@ Verified on Windows 11 x64 with CMake and CTest 4.3.1-msvc1, Visual Studio 18.13
 
 ## Test coverage
 
-CTest runs seven tests in each configuration. The checks stay active in Release.
+CTest runs eight tests in each configuration. The checks stay active in Release.
 
 | Test | What it verifies |
 | --- | --- |
@@ -37,6 +37,7 @@ CTest runs seven tests in each configuration. The checks stay active in Release.
 | [Replay](tests/ReplayTests.cpp) | Missing fiber, blocked work, restoration and identical snapshots across update schedules. |
 | [Harvesting](tests/HarvestingTests.cpp) | Tree registration, tool ownership, bare hands, equipment, protected output capacity and restoration around a single harvest. |
 | [SnapshotValidation](tests/SnapshotValidationTests.cpp) | Valid records, invalid source quantities, mismatched source definitions, equipment ownership, job reservations, progress and output capacity. |
+| [Construction](tests/ConstructionTests.cpp) | Empty-handed start, material cost, invalid and obstructed placements, quarter-turn footprints, stable IDs, paid materials and restored geometry. |
 
 ## Using the core
 
@@ -45,6 +46,8 @@ Create a [Simulation](include/reva/Simulation.h) with empty inventory, no pickup
 Pass `stoneAxeRecipe()` or an edited copy to `startCraft`. Check the status and use `missing` for the first unavailable ingredient. While work is active, read `craft()` for the reserved inputs, output, duration, progress and blocked flag. The client can call `setBlocked(true)` and `setBlocked(false)` to suspend and resume work.
 
 Use `addTree(id, wood)` for an axe-gated source. It shares the pickup ID space. Call `setAxeEquipped(true)` after crafting, then `gather(id)` to transfer the wood once. An equipped axe remains in inventory and cannot be reserved as an ingredient. Call `setAxeEquipped(false)` to stow it.
+
+Use `checkShell(plan, siteClear)` to preview an experimental [construction plan](include/reva/Construction.h), then `placeShell(plan, siteClear)` to commit it. Coordinates and dimensions are integral centimetres. The host supplies the static site clearance check at command time. The core checks plan validity, overlaps with existing shell footprints and available wood. A successful placement moves its whole-unit wood cost into the shell with a stable ID. Read `shells()` for the permanent plan and paid wood. The placement and material ledger are included in every snapshot.
 
 Save with `const auto saved = world.snapshot()` and restore with `reva::Simulation restored(saved)`. Each instance owns its data. `saved.data()` exposes the snapshot record for serialization. Create an untrusted `Simulation::State` and call `Simulation::validateSnapshot` to obtain a restorable snapshot. `matchesSources` checks the IDs, items, original quantities and tool requirements against registered sources. Disk I/O and fractional frame time belong to the Unreal adapter. See the [simulation contract and example](../docs/technical/simulation-architecture.md) for failure cases and command order.
 
