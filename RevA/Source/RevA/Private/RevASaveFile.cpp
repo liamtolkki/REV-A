@@ -1,4 +1,5 @@
 #include "RevASaveFile.h"
+#include "RevAPickup.h"
 
 #include "HAL/PlatformFileManager.h"
 #include "Misc/Crc.h"
@@ -9,11 +10,12 @@
 namespace
 {
 	constexpr uint32 Magic = 0x41564552; // REVA, little endian
-	constexpr uint32 Version = 2;
+	constexpr uint32 Version = 3;
 	constexpr int64 SaveHeaderBytes = 3 * sizeof(uint32);
 	constexpr int64 MaxFileSize = 1024 * 1024;
 	constexpr uint32 MaxSources = 10000;
 	constexpr uint32 MaxShells = 10000;
+	constexpr uint32 MaxEquipment = 10000;
 
 	bool TransferFlag(FArchive& Ar, bool& Flag)
 	{
@@ -93,6 +95,46 @@ namespace
 		return !Ar.IsError();
 	}
 
+	void TransferUnit(FArchive& Ar, reva::EquipmentId& Id, reva::Equipment& Unit)
+	{
+		uint64 Key = Id, Building = Unit.plan.building;
+		uint8 Kind = static_cast<uint8>(Unit.plan.kind), Rotation = Unit.plan.quarterTurns;
+		int32 X = Unit.plan.x, Y = Unit.plan.y;
+		int64 Wood = Unit.woodUsed;
+		Ar << Key << Building << Kind << X << Y << Rotation << Wood;
+		Id = Key;
+		Unit = {{Building,static_cast<reva::EquipmentKind>(Kind),X,Y,Rotation},Wood};
+	}
+
+	bool TransferEquipment(FArchive& Ar, reva::Simulation::State& Data)
+	{
+		if (Data.equipment.size() > MaxEquipment) return false;
+		uint64 Last = Data.lastEquipmentId;
+		uint32 Num = static_cast<uint32>(Data.equipment.size());
+		Ar << Last << Num;
+		Data.lastEquipmentId = Last;
+		if (Ar.IsError() || Num > MaxEquipment) return false;
+		if (Ar.IsLoading())
+		{
+			for (uint32 Index = 0; Index < Num; ++Index)
+			{
+				reva::EquipmentId Id = 0;
+				reva::Equipment Unit;
+				TransferUnit(Ar, Id, Unit);
+				if (Ar.IsError() || !Data.equipment.emplace(Id, Unit).second) return false;
+			}
+		}
+		else
+		{
+			for (auto& [Key, Unit] : Data.equipment)
+			{
+				auto Id = Key;
+				TransferUnit(Ar, Id, Unit);
+			}
+		}
+		return !Ar.IsError();
+	}
+
 	bool TransferState(FArchive& Ar, reva::Simulation::State& Data, double& Fraction, uint32 Schema)
 	{
 		int64 Elapsed = Data.clock.elapsed().count();
@@ -138,7 +180,8 @@ namespace
 				TransferSource(Ar, Id, Source);
 			}
 		}
-		return !Ar.IsError() && (Schema == 1 || TransferShells(Ar, Data.shells));
+		return !Ar.IsError() && (Schema == 1 || TransferShells(Ar, Data.shells)) &&
+			(Schema < 3 || TransferEquipment(Ar, Data));
 	}
 
 	bool Encode(const FRevASimulationSnapshot& Snapshot, TArray<uint8>& Bytes)
@@ -166,12 +209,27 @@ namespace
 		FMemoryReader Reader(Bytes, true);
 		uint32 Tag = 0, Schema = 0, Checksum = 0;
 		Reader << Tag << Schema << Checksum;
-		if (Reader.IsError() || Tag != Magic || (Schema != 1 && Schema != Version) ||
+		if (Reader.IsError() || Tag != Magic || Schema < 1 || Schema > Version ||
 			Checksum != FCrc::MemCrc32(Bytes.GetData() + SaveHeaderBytes, Bytes.Num() - SaveHeaderBytes)) return false;
 
 		reva::Simulation::State Data;
 		double Fraction = 0;
 		if (!TransferState(Reader, Data, Fraction, Schema) || Reader.Tell() != Reader.TotalSize()) return false;
+		if (Schema < 3)
+		{
+			for (const auto& [Id, Shell] : Data.shells)
+				if (Shell.woodUsed == 0) return false;
+			// Only the known M009 fixture is new to older yard saves. Its stock begins at its source.
+			const auto Current = Placed.snapshot();
+			const auto& Sources = Current.data().pickups;
+			const auto New = Sources.find(RevAYardSupply::Id);
+			if (New != Sources.end() && New->second.stack.item == reva::Item::Wood &&
+				New->second.initialQuantity == RevAYardSupply::Wood && !New->second.requiresAxe &&
+				!Data.pickups.contains(RevAYardSupply::Id))
+			{
+				Data.pickups.emplace(RevAYardSupply::Id, reva::Simulation::Source{{reva::Item::Wood,RevAYardSupply::Wood},RevAYardSupply::Wood,false});
+			}
+		}
 		const auto Snapshot = reva::Simulation::validateSnapshot(Data);
 		if (!Snapshot || !Placed.matchesSources(*Snapshot)) return false;
 		Out = {*Snapshot, Fraction};

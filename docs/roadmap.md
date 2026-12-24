@@ -12,7 +12,8 @@
 - **M006 complete** — [craft and equip a stone axe](technical/test-yard.md), then harvest wood from a tree. The [client test](technical/build.md) checks missing inputs, blocked work, in-memory restoration, equipment and single-use harvesting.
 - **M007 complete** — [versioned persistent saves](technical/simulation-architecture.md#m007--disk-persistence), backup recovery and K/L controls. The 0.0.1 material loop is covered by standalone, editor and separate game client tests. First-time human playtest feedback remains open.
 - **M008 complete** — [player-placeable building shell](technical/test-yard.md#place-a-shell), configurable dimensions and orientation, authoritative material costs and persistent identity. Schema 2 preserves shells and reads schema 1 saves. The first-time human playtest remains open.
-- **M009 proposed** — complete the 0.0.2 layout experiment by placing and moving prototype equipment inside a shell, clearing access paths and retaining placement identity when the interior is reused.
+- **M009 complete** — [equipment layout and building reuse](technical/test-yard.md#install-and-reuse-equipment), stable unit identity, clearance, movement, paid material recovery and schema 3 persistence. [Free construction debug mode](technical/test-yard.md#free-construction-debug-mode) supports testing without material spending.
+- **M010 proposed** — begin 0.0.3 with a reachable ore deposit and deterministic manual extraction, then establish the first material processing experiment with auditable input and output.
 
 ## 0.0.1 — From empty hands to a tool
 
@@ -23,7 +24,11 @@
 
 Record time to first tool and any point where the player cannot tell what to do next. Keep the recipe and timing adjustable.
 
-## Later checkpoints
+## 0.0.2 — Layout and reuse
+
+Build a shell with room for a workbench and hand press. Verify the preview catches a service access conflict, move the bench and place the press. Save each stage, then recover both units and install storage in the same shell. Reload in a new session and check the shell ID, equipment transforms and paid wood. These checks run in the [M009 client suites](technical/build.md#m009-equipment-construction-and-opening-loop).
+
+## Construction and industrial checkpoints
 
 | Version | Playable check |
 | --- | --- |

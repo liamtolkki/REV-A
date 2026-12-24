@@ -62,6 +62,8 @@ public:
         bool axeEquipped = false;
         std::optional<Craft> craft;
         std::map<BuildingId, Shell> shells;
+        std::map<EquipmentId, Equipment> equipment;
+        EquipmentId lastEquipmentId = 0;
         bool operator==(const State&) const = default;
     };
 
@@ -91,6 +93,7 @@ public:
     [[nodiscard]] std::optional<Stack> pickup(PickupId id) const;
     [[nodiscard]] bool axeEquipped() const noexcept { return state_.axeEquipped; }
     [[nodiscard]] const std::map<BuildingId, Shell>& shells() const noexcept { return state_.shells; }
+    [[nodiscard]] const std::map<EquipmentId, Equipment>& equipment() const noexcept { return state_.equipment; }
 
     [[nodiscard]] bool addPickup(PickupId id, Stack stack);
     [[nodiscard]] bool addTree(PickupId id, Quantity wood);
@@ -100,10 +103,16 @@ public:
     [[nodiscard]] bool setBlocked(bool blocked) noexcept;
     [[nodiscard]] bool advance(Duration delta) noexcept;
     // The host supplies the static terrain and obstruction check at command time.
-    [[nodiscard]] PlacementStatus checkShell(const ShellPlan& plan, bool siteClear) const noexcept;
-    [[nodiscard]] PlacementResult placeShell(const ShellPlan& plan, bool siteClear);
+    [[nodiscard]] PlacementStatus checkShell(const ShellPlan& plan, bool siteClear, BuildFunding funding = BuildFunding::Materials) const noexcept;
+    [[nodiscard]] PlacementResult placeShell(const ShellPlan& plan, bool siteClear, BuildFunding funding = BuildFunding::Materials);
+    [[nodiscard]] EquipmentStatus checkEquipment(const EquipmentPlan& plan, bool siteClear,
+        BuildFunding funding = BuildFunding::Materials, EquipmentId moving = 0) const;
+    [[nodiscard]] EquipmentResult placeEquipment(const EquipmentPlan& plan, bool siteClear, BuildFunding funding = BuildFunding::Materials);
+    [[nodiscard]] EquipmentResult moveEquipment(EquipmentId id, const EquipmentPlan& plan, bool siteClear);
+    [[nodiscard]] EquipmentResult removeEquipment(EquipmentId id);
 
 private:
+    [[nodiscard]] static bool validateEquipment(const State& state);
     State state_;
 };
 }

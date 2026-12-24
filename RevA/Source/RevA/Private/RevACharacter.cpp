@@ -2,6 +2,7 @@
 
 #include "RevAHUD.h"
 #include "RevAPickup.h"
+#include "RevAEquipment.h"
 #include "RevASimulationSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -33,6 +34,16 @@ ARevAGameMode::ARevAGameMode()
 {
 	DefaultPawnClass = ARevACharacter::StaticClass();
 	HUDClass = ARevAHUD::StaticClass();
+}
+
+void ARevAGameMode::StartPlay()
+{
+	// Supplemental construction stock on the existing raised landing, outside the opening route.
+	if (UWorld::RemovePIEPrefix(GetWorld()->GetMapName()) == TEXT("TestYard"))
+	{
+		GetWorld()->SpawnActor<ARevAWoodStack>(ARevAWoodStack::StaticClass(), FVector(100,-780,100), FRotator::ZeroRotator);
+	}
+	Super::StartPlay();
 }
 
 void ARevAGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation)
@@ -139,7 +150,7 @@ void ARevACharacter::Tick(float DeltaSeconds)
 		Legs[Side]->SetRelativeRotation(FRotator(Swing, 0, 0));
 	}
 	const bool bVisible = Boom->TargetArmLength > 0.0f &&
-		FVector::DistSquared(Boom->GetSocketLocation(USpringArmComponent::SocketName), Boom->GetComponentLocation()) > 45.0 * 45.0;
+		FVector::DistSquared(Boom->GetSocketLocation(USpringArmComponent::SocketName), Boom->GetComponentLocation()) > 150.0 * 150.0;
 	if (Body->IsVisible() != bVisible)
 	{
 		Body->SetVisibility(bVisible, true);
@@ -149,6 +160,7 @@ void ARevACharacter::Tick(float DeltaSeconds)
 		Axe->SetVisibility(bVisible && bEquipped, true);
 	}
 	UpdateShellPreview();
+	UpdateEquipmentPreview();
 }
 
 void ARevACharacter::SetupPlayerInputComponent(UInputComponent* Input)
@@ -193,6 +205,13 @@ void ARevACharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Bindings->BindAction(Action(EKeys::Y), ETriggerEvent::Started, this, &ARevACharacter::CycleDepth);
 	Bindings->BindAction(Action(EKeys::H), ETriggerEvent::Started, this, &ARevACharacter::CycleHeight);
 	Bindings->BindAction(Action(EKeys::G), ETriggerEvent::Started, this, &ARevACharacter::PlaceShell);
+	Bindings->BindAction(Action(EKeys::N), ETriggerEvent::Started, this, &ARevACharacter::ToggleEquipment);
+	Bindings->BindAction(Action(EKeys::T), ETriggerEvent::Started, this, &ARevACharacter::CycleEquipment);
+	Bindings->BindAction(Action(EKeys::M), ETriggerEvent::Started, this, &ARevACharacter::SelectEquipmentToMove);
+	Bindings->BindAction(Action(EKeys::U), ETriggerEvent::Started, this, &ARevACharacter::RecoverEquipment);
+#if !UE_BUILD_SHIPPING
+	Bindings->BindAction(Action(EKeys::J), ETriggerEvent::Started, this, &ARevACharacter::ToggleConstructionDebug);
+#endif
 }
 
 void ARevACharacter::PawnClientRestart()
@@ -288,6 +307,7 @@ void ARevACharacter::ToggleRecipe()
 	{
 		bRecipeOpen = !bRecipeOpen;
 		bBuildOpen = false;
+		CloseEquipment();
 	}
 }
 
@@ -340,8 +360,8 @@ void ARevACharacter::LoadGame()
 	const TCHAR* Message = TEXT("Invalid save");
 	switch (Result)
 	{
-	case ERevASaveResult::Loaded: Message = TEXT("Game loaded"); bRecipeOpen = bBuildOpen = false; break;
-	case ERevASaveResult::Recovered: Message = TEXT("Backup loaded"); bRecipeOpen = bBuildOpen = false; break;
+	case ERevASaveResult::Loaded: Message = TEXT("Game loaded"); bRecipeOpen = bBuildOpen = false; CloseEquipment(); break;
+	case ERevASaveResult::Recovered: Message = TEXT("Backup loaded"); bRecipeOpen = bBuildOpen = false; CloseEquipment(); break;
 	case ERevASaveResult::Missing: Message = TEXT("No saved game"); break;
 	default: break;
 	}
@@ -355,12 +375,14 @@ void ARevACharacter::ToggleBuild()
 	{
 		bBuildOpen = !bBuildOpen;
 		bRecipeOpen = false;
+		CloseEquipment();
 	}
 }
 
 void ARevACharacter::RotateShell()
 {
 	if (bBuildOpen) ShellDimensions.quarterTurns = (ShellDimensions.quarterTurns + 1) % 4;
+	if (bEquipmentOpen) EquipmentRotation = (EquipmentRotation+1)%4;
 }
 
 void ARevACharacter::CycleWidth()
@@ -409,9 +431,9 @@ void ARevACharacter::UpdateShellPreview()
 		30, Color, false, -1, 0, 4);
 	const FVector Right(-Entry.Y, Entry.X, 0);
 	const FVector DoorBase = Base + Entry*(Plan.depth/2.0);
-	const FVector DoorLeft = DoorBase - Right*60 + FVector(0,0,8);
-	const FVector DoorRight = DoorBase + Right*60 + FVector(0,0,8);
-	const FVector Rise(0,0,Plan.height-16);
+	const FVector DoorLeft = DoorBase - Right*(reva::ShellDoorCm/2.0) + FVector(0,0,reva::ShellSlabCm);
+	const FVector DoorRight = DoorBase + Right*(reva::ShellDoorCm/2.0) + FVector(0,0,reva::ShellSlabCm);
+	const FVector Rise(0,0,Plan.height-2*reva::ShellSlabCm);
 	DrawDebugLine(GetWorld(), DoorLeft, DoorLeft+Rise, Color, false, -1, 0, 5);
 	DrawDebugLine(GetWorld(), DoorRight, DoorRight+Rise, Color, false, -1, 0, 5);
 	DrawDebugLine(GetWorld(), DoorLeft+Rise, DoorRight+Rise, Color, false, -1, 0, 5);
@@ -419,6 +441,7 @@ void ARevACharacter::UpdateShellPreview()
 
 void ARevACharacter::PlaceShell()
 {
+	if (bEquipmentOpen) { ConfirmEquipment(); return; }
 	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
 	if (!bBuildOpen || !Host || Host->GetSimulation().craft()) return;
 	const auto Result = Host->PlaceShell(GetShellPlan());
@@ -428,5 +451,122 @@ void ARevACharacter::PlaceShell()
 	if (const auto* Player = Cast<APlayerController>(Controller))
 	{
 		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD())) HUD->ShowFeedback(Message);
+	}
+}
+
+void ARevACharacter::CloseEquipment()
+{
+	bEquipmentOpen = false;
+	MovingEquipment = 0;
+	EquipmentPreview.Reset();
+}
+
+void ARevACharacter::ToggleEquipment()
+{
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!Host || Host->GetSimulation().craft()) return;
+	if (bEquipmentOpen) { CloseEquipment(); return; }
+	bEquipmentOpen = true;
+	bBuildOpen = bRecipeOpen = false;
+}
+
+void ARevACharacter::CycleEquipment()
+{
+	if (bEquipmentOpen && !MovingEquipment)
+		EquipmentKind = static_cast<reva::EquipmentKind>((static_cast<uint8>(EquipmentKind)+1)%static_cast<uint8>(reva::EquipmentKind::Count));
+}
+
+void ARevACharacter::SelectEquipmentToMove()
+{
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!Host || Host->GetSimulation().craft()) return;
+	if (const auto* Target = ARevAEquipment::FindTarget(*this))
+	{
+		MovingEquipment = Target->GetEquipmentId();
+		EquipmentKind = Target->GetUnit().plan.kind;
+		EquipmentRotation = Target->GetUnit().plan.quarterTurns;
+		bEquipmentOpen = true;
+		bBuildOpen = bRecipeOpen = false;
+	}
+}
+
+void ARevACharacter::RecoverEquipment()
+{
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!Host || MovingEquipment) return;
+	const auto* Target = ARevAEquipment::FindTarget(*this);
+	if (!Target) return;
+	const auto Paid = Target->GetUnit().woodUsed;
+	const auto Result = Host->RemoveEquipment(Target->GetEquipmentId());
+	if (const auto* Player = Cast<APlayerController>(Controller))
+	{
+		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD()))
+		{
+			HUD->ShowFeedback(Result.status == reva::EquipmentStatus::Removed ? FString::Printf(TEXT("Recovered %lld wood"),Paid) : TEXT("Cannot recover equipment"));
+		}
+	}
+}
+
+void ARevACharacter::ToggleConstructionDebug()
+{
+	if (auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>()) Host->ToggleDebugConstruction();
+}
+
+reva::EquipmentPlan ARevACharacter::GetEquipmentPlan() const
+{
+	reva::EquipmentPlan Plan{0,EquipmentKind,0,0,EquipmentRotation};
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!Host) return Plan;
+	const FVector Target = GetActorLocation()+GetActorForwardVector()*150;
+	for (const auto& [Id,Shell] : Host->GetSimulation().shells())
+	{
+		const auto& Base = Shell.plan;
+		const auto Local = reva::rotateQuarter({FMath::RoundToInt(Target.X-Base.x),FMath::RoundToInt(Target.Y-Base.y)}, (4-Base.quarterTurns)%4);
+		if (FMath::Abs(Local.x) > Base.depth/2 || FMath::Abs(Local.y) > Base.width/2) continue;
+		Plan.building = Id;
+		Plan.x = FMath::RoundToInt(static_cast<double>(Local.x)/reva::EquipmentGridCm)*reva::EquipmentGridCm;
+		Plan.y = FMath::RoundToInt(static_cast<double>(Local.y)/reva::EquipmentGridCm)*reva::EquipmentGridCm;
+		break;
+	}
+	return Plan;
+}
+
+void ARevACharacter::UpdateEquipmentPreview()
+{
+	const auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!bEquipmentOpen || !Host || Host->GetSimulation().craft()) { EquipmentPreview.Reset(); return; }
+	const auto Plan = GetEquipmentPlan();
+	const auto Status = Host->CheckEquipment(Plan,MovingEquipment);
+	EquipmentPreview = FRevAEquipmentPreview{Plan,Status,MovingEquipment};
+	if (!Plan.building) return;
+	const auto& Shell = Host->GetSimulation().shells().at(Plan.building).plan;
+	const auto* Spec = reva::equipmentSpec(Plan.kind);
+	const auto Transform = ARevAEquipment::PlacementTransform(Plan,Shell);
+	const FColor Color = Status == reva::EquipmentStatus::Ready ? FColor(55,230,175) :
+		(Status == reva::EquipmentStatus::MissingWood ? FColor(255,180,30) : FColor(255,65,55));
+	DrawDebugBox(GetWorld(),Transform.TransformPosition({0,0,Spec->height/2.0}), FVector(Spec->depth,Spec->width,Spec->height)/2,
+		Transform.GetRotation(),Color,false,-1,0,3);
+	const auto Service = reva::equipmentServiceArea(Plan);
+	const FTransform ShellTransform(FRotator(0,Shell.quarterTurns*90,0),FVector(Shell.x,Shell.y,reva::ShellSlabCm));
+	DrawDebugBox(GetWorld(),ShellTransform.TransformPosition({(Service.minX+Service.maxX)/2.0,(Service.minY+Service.maxY)/2.0,4}),
+		FVector((Service.maxX-Service.minX)/2.0,(Service.maxY-Service.minY)/2.0,4),ShellTransform.GetRotation(),Color,false,-1,0,3);
+	DrawDebugDirectionalArrow(GetWorld(), Transform.TransformPosition({0,0,10}),Transform.TransformPosition({Spec->depth/2.0+60,0,10}),
+		20,Color,false,-1,0,3);
+	for (const auto& Port : Spec->connections)
+		DrawDebugSphere(GetWorld(),Transform.TransformPosition(FVector(Port.position.x,Port.position.y,Port.z)),6,8,FColor::Yellow,false,-1,0,2);
+}
+
+void ARevACharacter::ConfirmEquipment()
+{
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	if (!Host || Host->GetSimulation().craft()) return;
+	const auto Plan = GetEquipmentPlan();
+	const auto Result = MovingEquipment ? Host->MoveEquipment(MovingEquipment,Plan) : Host->PlaceEquipment(Plan);
+	if (Result.status != reva::EquipmentStatus::Placed && Result.status != reva::EquipmentStatus::Moved) return;
+	CloseEquipment();
+	if (const auto* Player = Cast<APlayerController>(Controller))
+	{
+		if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD())) HUD->ShowFeedback(FString::Printf(TEXT("%s #%llu"),
+			Result.status == reva::EquipmentStatus::Moved ? TEXT("Moved unit") : TEXT("Installed unit"),Result.id));
 	}
 }

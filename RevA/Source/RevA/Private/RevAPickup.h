@@ -6,6 +6,12 @@
 
 class ACharacter;
 
+namespace RevAYardSupply
+{
+	constexpr reva::PickupId Id = 50;
+	constexpr reva::Quantity Wood = 3;
+}
+
 // A transient query result, never a second inventory or a cached permission to gather.
 struct FRevAGatherTarget
 {
@@ -29,6 +35,7 @@ public:
 	static TOptional<FRevAGatherTarget> FindTarget(const ACharacter& Player);
 
 protected:
+	void SetSourceId(int32 Id) { SourceId = Id; }
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	UStaticMeshComponent* Piece(FName Name, const TCHAR* Shape, const TCHAR* Finish, FVector Center, FVector Size,
@@ -80,4 +87,12 @@ private:
 	TObjectPtr<USceneComponent> Standing;
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Trunk;
+};
+
+UCLASS()
+class ARevAWoodStack final : public ARevAPickup
+{
+	GENERATED_BODY()
+public:
+	ARevAWoodStack();
 };

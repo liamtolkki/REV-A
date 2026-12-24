@@ -175,3 +175,15 @@ void ARevATree::SetDepleted(bool bDepleted)
 	Standing->SetVisibility(!bDepleted, true);
 	Trunk->SetCollisionEnabled(bDepleted ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryOnly);
 }
+
+ARevAWoodStack::ARevAWoodStack()
+{
+	SetSourceId(static_cast<int32>(RevAYardSupply::Id));
+	InitialStack = {reva::Item::Wood, RevAYardSupply::Wood};
+	MarkerHeight = 38;
+	for (int32 Index = -1; Index <= 1; ++Index)
+	{
+		Piece(FName(TEXT("Log"), Index+2), TEXT("Cylinder"), TEXT("Bark"), {0,Index*22.0,11}, {20,20,90}, {90,0,0});
+		Piece(FName(TEXT("End"), Index+2), TEXT("Cylinder"), TEXT("Gold"), {45,Index*22.0,11}, {17,17,2}, {90,0,0});
+	}
+}

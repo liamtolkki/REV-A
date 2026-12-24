@@ -37,7 +37,8 @@ std::optional<Simulation::Snapshot> Simulation::validateSnapshot(const State& da
     for (auto it = data.shells.begin(); it != data.shells.end(); ++it)
     {
         const auto& [id, shell] = *it;
-        if (id != previous + 1 || !validShellPlan(shell.plan) || shell.woodUsed != shellWoodCost(shell.plan))
+        if (id != previous + 1 || !validShellPlan(shell.plan) ||
+            (shell.woodUsed != 0 && shell.woodUsed != shellWoodCost(shell.plan)))
             return std::nullopt;
         for (auto other = data.shells.begin(); other != it; ++other)
         {
@@ -45,6 +46,7 @@ std::optional<Simulation::Snapshot> Simulation::validateSnapshot(const State& da
         }
         previous = id;
     }
+    if (!validateEquipment(data)) return std::nullopt;
     return Snapshot(data);
 }
 

@@ -38,7 +38,7 @@ bool shellsOverlap(const ShellPlan& a, const ShellPlan& b) noexcept
     return dx > -x && dx < x && dy > -y && dy < y;
 }
 
-PlacementStatus Simulation::checkShell(const ShellPlan& plan, bool siteClear) const noexcept
+PlacementStatus Simulation::checkShell(const ShellPlan& plan, bool siteClear, BuildFunding funding) const noexcept
 {
     if (!validShellPlan(plan)) return PlacementStatus::InvalidPlan;
     if (!siteClear) return PlacementStatus::Obstructed;
@@ -46,20 +46,20 @@ PlacementStatus Simulation::checkShell(const ShellPlan& plan, bool siteClear) co
     {
         if (shellsOverlap(plan, shell.plan)) return PlacementStatus::Obstructed;
     }
-    if (state_.available.count(Item::Wood) < shellWoodCost(plan)) return PlacementStatus::MissingWood;
+    if (funding == BuildFunding::Materials && state_.available.count(Item::Wood) < shellWoodCost(plan)) return PlacementStatus::MissingWood;
     if (!state_.shells.empty() && state_.shells.rbegin()->first == std::numeric_limits<BuildingId>::max())
         return PlacementStatus::IdExhausted;
     return PlacementStatus::Ready;
 }
 
-PlacementResult Simulation::placeShell(const ShellPlan& plan, bool siteClear)
+PlacementResult Simulation::placeShell(const ShellPlan& plan, bool siteClear, BuildFunding funding)
 {
-    const auto status = checkShell(plan, siteClear);
+    const auto status = checkShell(plan, siteClear, funding);
     if (status != PlacementStatus::Ready) return {status};
     const BuildingId id = state_.shells.empty() ? 1 : state_.shells.rbegin()->first + 1;
-    const Quantity cost = shellWoodCost(plan);
+    const Quantity cost = funding == BuildFunding::Debug ? 0 : shellWoodCost(plan);
     auto next = state_.available;
-    if (!next.remove({Item::Wood, cost})) return {PlacementStatus::MissingWood};
+    if (cost > 0 && !next.remove({Item::Wood, cost})) return {PlacementStatus::MissingWood};
     state_.shells.emplace(id, Shell{plan, cost});
     state_.available = next;
     return {PlacementStatus::Placed, id};

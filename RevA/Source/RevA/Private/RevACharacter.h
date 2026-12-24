@@ -15,6 +15,13 @@ struct FRevAShellPreview
 	reva::PlacementStatus Status;
 };
 
+struct FRevAEquipmentPreview
+{
+	reva::EquipmentPlan Plan;
+	reva::EquipmentStatus Status;
+	reva::EquipmentId Moving;
+};
+
 UCLASS()
 class ARevAGameMode final : public AGameModeBase
 {
@@ -22,6 +29,7 @@ class ARevAGameMode final : public AGameModeBase
 
 public:
 	ARevAGameMode();
+	virtual void StartPlay() override;
 	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
 };
 
@@ -38,6 +46,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	bool IsRecipeOpen() const { return bRecipeOpen; }
 	const TOptional<FRevAShellPreview>& GetShellPreview() const { return Preview; }
+	const TOptional<FRevAEquipmentPreview>& GetEquipmentPreview() const { return EquipmentPreview; }
 
 protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
@@ -62,12 +71,26 @@ private:
 	void CycleDepth();
 	void CycleHeight();
 	void PlaceShell();
+	void ToggleEquipment();
+	void CycleEquipment();
+	void SelectEquipmentToMove();
+	void RecoverEquipment();
+	void ToggleConstructionDebug();
+	void ConfirmEquipment();
+	void CloseEquipment();
+	reva::EquipmentPlan GetEquipmentPlan() const;
+	void UpdateEquipmentPreview();
 	reva::ShellPlan GetShellPlan() const;
 	void UpdateShellPreview();
 	bool bRecipeOpen = false;
 	bool bBuildOpen = false;
 	reva::ShellPlan ShellDimensions;
 	TOptional<FRevAShellPreview> Preview;
+	bool bEquipmentOpen = false;
+	reva::EquipmentKind EquipmentKind = reva::EquipmentKind::Workbench;
+	uint8 EquipmentRotation = 0;
+	reva::EquipmentId MovingEquipment = 0;
+	TOptional<FRevAEquipmentPreview> EquipmentPreview;
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Controls;

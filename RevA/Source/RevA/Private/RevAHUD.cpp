@@ -1,6 +1,7 @@
 #include "RevAHUD.h"
 
 #include "RevACharacter.h"
+#include "RevAEquipment.h"
 #include "RevAPickup.h"
 #include "RevASimulationSubsystem.h"
 #include "Engine/Canvas.h"
@@ -130,21 +131,42 @@ void ARevAHUD::DrawHUD()
 	HudScale = FMath::Min(Canvas->SizeX / 1280.0f, Canvas->SizeY / 720.0f);
 	const auto& Sim = Host->GetSimulation();
 	DrawInventory(Sim, Pawn->IsRecipeOpen());
-	if (Pawn->GetShellPreview()) DrawBuild(Sim, *Pawn->GetShellPreview());
+	const bool bDebug = Host->IsDebugConstruction();
+	if (Pawn->GetShellPreview()) DrawBuild(Sim, *Pawn->GetShellPreview(), bDebug);
+	else if (Pawn->GetEquipmentPreview()) DrawEquipment(Sim, *Pawn->GetEquipmentPreview(), bDebug);
 	else if (Sim.craft() || Pawn->IsRecipeOpen()) DrawRecipe(Sim, Host->GetAxeRecipe());
-	DrawInteraction(Sim, *Pawn);
+	const auto* Target = ARevAEquipment::FindTarget(*Pawn);
+	if (Target && (!Pawn->GetEquipmentPreview() || !Pawn->GetEquipmentPreview()->Moving))
+	{
+		const float Center = Canvas->SizeX/2.0f;
+		const float Y = Canvas->SizeY-44*HudScale;
+		DrawRect(Panel,Center-145*HudScale,Y-25*HudScale,290*HudScale,50*HudScale);
+		Label(FString::Printf(TEXT("%s #%llu"),UTF8_TO_TCHAR(reva::equipmentSpec(Target->GetUnit().plan.kind)->name),Target->GetEquipmentId()),Center,Y-10*HudScale,Mint,1.0f,0.5f);
+		Label(TEXT("M  Move     U  Recover"),Center,Y+11*HudScale,FLinearColor::White,1.1f,0.5f);
+	}
+	else if (!Pawn->GetEquipmentPreview()) DrawInteraction(Sim, *Pawn);
 	const float Y = Canvas->SizeY - 43*HudScale;
-	DrawRect(Panel, 24*HudScale, Y-25*HudScale, 282*HudScale, 50*HudScale);
-	Label(TEXT("B  Build     K  Save     L  Load"), 165*HudScale, Y, FLinearColor::White, 1.1f, 0.5f);
+	DrawRect(Panel, 24*HudScale, Y-31*HudScale, 300*HudScale, 56*HudScale);
+	Label(TEXT("B  Shell     N  Equipment"), 174*HudScale, Y-15*HudScale, FLinearColor::White, 1.1f, 0.5f);
+#if !UE_BUILD_SHIPPING
+	Label(bDebug ? TEXT("K Save   L Load   J Debug ON") : TEXT("K Save   L Load   J Debug OFF"),174*HudScale,Y+9*HudScale,bDebug?Amber:FLinearColor::White,1.05f,0.5f);
+#else
+	Label(TEXT("K  Save     L  Load"),174*HudScale,Y+9*HudScale,FLinearColor::White,1.05f,0.5f);
+#endif
+	if (bDebug)
+	{
+		DrawRect(Panel,Canvas->SizeX/2-130*HudScale,24*HudScale,260*HudScale,34*HudScale);
+		Label(TEXT("DEBUG  ·  FREE CONSTRUCTION"),Canvas->SizeX/2,41*HudScale,Amber,1.03f,0.5f);
+	}
 }
 
-void ARevAHUD::DrawBuild(const reva::Simulation& Sim, const FRevAShellPreview& Preview)
+void ARevAHUD::DrawBuild(const reva::Simulation& Sim, const FRevAShellPreview& Preview, bool bDebug)
 {
 	using reva::PlacementStatus;
 	const float S = HudScale;
 	const float Left = Canvas->SizeX - 330*S;
 	const auto& Plan = Preview.Plan;
-	const auto Cost = reva::shellWoodCost(Plan);
+	const auto Cost = bDebug ? 0 : reva::shellWoodCost(Plan);
 	const auto Wood = Sim.inventory().count(reva::Item::Wood);
 	const bool bReady = Preview.Status == PlacementStatus::Ready;
 	const FLinearColor StatusColor = bReady ? Mint : (Preview.Status == PlacementStatus::MissingWood ? Amber : FLinearColor(1,0.3f,0.25f));
@@ -174,6 +196,43 @@ void ARevAHUD::DrawBuild(const reva::Simulation& Sim, const FRevAShellPreview& P
 	Key(TEXT("G"), Left+30*S, 290*S);
 	Label(TEXT("Place shell"), Left+54*S, 290*S, bReady ? FLinearColor::White : StatusColor, 1.15f);
 	Label(TEXT("Move and turn to position"), Left+18*S, 324*S, FLinearColor::White, 1.0f);
+}
+
+void ARevAHUD::DrawEquipment(const reva::Simulation& Sim, const FRevAEquipmentPreview& Preview, bool bDebug)
+{
+	using reva::EquipmentStatus;
+	const float S = HudScale, Left = Canvas->SizeX-330*S;
+	const auto* Spec = reva::equipmentSpec(Preview.Plan.kind);
+	if (!Spec) return;
+	const bool bReady = Preview.Status == EquipmentStatus::Ready;
+	const FLinearColor Color = bReady ? Mint : (Preview.Status == EquipmentStatus::MissingWood ? Amber : FLinearColor(1,0.3f,0.25f));
+	const auto Cost = bDebug || Preview.Moving ? 0 : Spec->woodCost;
+	DrawRect(Panel,Left,24*S,306*S,332*S);
+	DrawRect(Mint,Left,24*S,4*S,38*S);
+	Label(Preview.Moving ? TEXT("MOVE EQUIPMENT") : TEXT("INSTALL EQUIPMENT"),Left+18*S,43*S,Mint,1.05f);
+	DrawRect(Rule,Left+16*S,62*S,274*S,S);
+	if (!Preview.Moving) Key(TEXT("T"),Left+30*S,87*S);
+	Label(UTF8_TO_TCHAR(Spec->name),Left+54*S,87*S,FLinearColor::White,1.3f);
+	Label(FString::Printf(TEXT("%.2f × %.2f × %.2f m"),Spec->width/100.0,Spec->depth/100.0,Spec->height/100.0),Left+18*S,119*S,Mint,1.1f);
+	Key(TEXT("R"),Left+30*S,150*S);
+	Label(TEXT("Service face"),Left+54*S,150*S,FLinearColor::White,1.05f);
+	Label(FString::Printf(TEXT("%d deg"),Preview.Plan.quarterTurns*90),Left+288*S,150*S,Mint,1.15f,1);
+	Label(FString::Printf(TEXT("Shell #%llu"),Preview.Plan.building),Left+18*S,181*S,Mint,1.05f);
+	Label(TEXT("Service area  ·  1 m"),Left+288*S,181*S,FLinearColor::White,1.05f,1);
+	DrawRect(Rule,Left+16*S,198*S,274*S,S);
+	DrawItemIcon(reva::Item::Wood,Left+30*S,219*S,S);
+	Label(TEXT("Wood"),Left+54*S,219*S,FLinearColor::White,1.1f);
+	Label(FString::Printf(TEXT("%lld / %lld"),Sim.inventory().count(reva::Item::Wood),Cost),Left+288*S,219*S,Mint,1.2f,1);
+	const TCHAR* Status = TEXT("Footprint obstructed");
+	if (bReady) Status = TEXT("Clear footprint and access");
+	else if (Preview.Status == EquipmentStatus::NeedsShell) Status = TEXT("Position inside a shell");
+	else if (Preview.Status == EquipmentStatus::MissingWood) Status = TEXT("Gather more wood");
+	else if (Preview.Status == EquipmentStatus::AccessBlocked) Status = TEXT("Access or service area blocked");
+	Label(Status,Left+18*S,248*S,Color,1.08f);
+	Key(TEXT("G"),Left+30*S,280*S);
+	Label(Preview.Moving?TEXT("Confirm move"):TEXT("Install unit"),Left+54*S,280*S,Color,1.15f);
+	Label(TEXT("Move and turn to position · N cancel"),Left+18*S,316*S,FLinearColor::White,1.0f);
+	Label(TEXT("M move nearby · U recover"),Left+18*S,340*S,FLinearColor::White,1.0f);
 }
 
 void ARevAHUD::Label(const FString& Text, float X, float Y, FLinearColor Color, float Size, float Align)

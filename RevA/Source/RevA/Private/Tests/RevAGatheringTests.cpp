@@ -50,7 +50,7 @@ bool FRevAGatheringTest::RunTest(const FString& Parameters)
 		int32 Visible = 0;
 		for (TActorIterator<ARevAPickup> It(World); It; ++It)
 		{
-			if (!It->IsHidden() && !It->IsA<ARevATree>()) ++Visible;
+			if (!It->IsHidden() && It->GetSourceId() < 40) ++Visible;
 		}
 		TestEqual(TEXT("Remaining visible loose stacks"), Visible, (Stone == 0) + (Sticks == 0) + (Fiber == 0));
 	};

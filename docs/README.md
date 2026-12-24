@@ -5,7 +5,7 @@
 ## Prototype
 
 - [Roadmap and acceptance checks](roadmap.md)
-- [Test yard controls, gathering, crafting and harvesting](technical/test-yard.md)
+- [Test yard controls, starting resources and construction](technical/test-yard.md)
 - [Asset standards](technical/asset-standards.md)
 
 ## Automation

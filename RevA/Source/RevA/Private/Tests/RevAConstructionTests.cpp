@@ -162,14 +162,32 @@ bool FRevAConstructionTest::RunTest(const FString& Parameters)
 	Input.Tap(EKeys::K);
 	Input.After(3, [=, this]()
 	{
-		// Alter the schema 2 test file's shell centre without invalidating its CRC.
+		// Alter the schema 3 test file's shell centre without invalidating its CRC.
 		TArray<uint8> Valid;
-		if (TestTrue(TEXT("Read built save"), FFileHelper::LoadFileToArray(Valid, *(SavePath+TEXT(".built")))) && Valid.Num() > 49)
+		constexpr int32 SourceCountOffset = 70, SourceRecordBytes = 26;
+		constexpr int32 ExtraSourceOffset = SourceCountOffset+4+4*SourceRecordBytes;
+		constexpr int32 ExpectedBytes = ExtraSourceOffset+SourceRecordBytes+4+37+12;
+		if (TestTrue(TEXT("Read built save"), FFileHelper::LoadFileToArray(Valid, *(SavePath+TEXT(".built")))) && Valid.Num() == ExpectedBytes)
 		{
+			// Reconstruct the exact schema 2 layout (four sources, one shell, no equipment section).
+			TArray<uint8> Legacy = Valid;
+			Legacy.SetNum(Legacy.Num()-12);
+			Legacy.RemoveAt(ExtraSourceOffset,SourceRecordBytes);
+			Legacy[4] = 2;
+			const uint32 SourceCount = 4;
+			FMemory::Memcpy(Legacy.GetData()+SourceCountOffset,&SourceCount,sizeof(SourceCount));
+			const uint32 LegacyCrc = FCrc::MemCrc32(Legacy.GetData()+12,Legacy.Num()-12);
+			FMemory::Memcpy(Legacy.GetData()+8,&LegacyCrc,sizeof(LegacyCrc));
+			const FString LegacyPath = SavePath+TEXT(".legacy2");
+			TestTrue(TEXT("Write M008 legacy fixture"),FFileHelper::SaveArrayToFile(Legacy,*LegacyPath));
+			TestTrue(TEXT("M008 shell loads with new supply"),Host->LoadFromDisk(LegacyPath) == ERevASaveResult::Loaded);
+			TestTrue(TEXT("Migrated source is full at its origin"),Host->GetSimulation().pickup(50) == reva::Stack{Item::Wood,3});
+			CheckMaterial(0,1);
+			CheckShellPhysics(*this,World,FindShell(World,*this),Pawn,{Expected,3});
 			const FString Bad = SavePath+TEXT(".badsite");
 			TArray<uint8> Invalid = Valid;
 			const int32 UnsupportedX = 3000;
-			FMemory::Memcpy(Invalid.GetData()+Invalid.Num()-29, &UnsupportedX, sizeof(UnsupportedX));
+			FMemory::Memcpy(Invalid.GetData()+Invalid.Num()-29-12, &UnsupportedX, sizeof(UnsupportedX));
 			const uint32 Crc = FCrc::MemCrc32(Invalid.GetData()+12, Invalid.Num()-12);
 			FMemory::Memcpy(Invalid.GetData()+8, &Crc, sizeof(Crc));
 			TestTrue(TEXT("Write unsupported shell save"), FFileHelper::SaveArrayToFile(Invalid, *Bad));
@@ -184,7 +202,7 @@ bool FRevAConstructionTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Retain previous supported backup"), Host->LoadFromDisk(Bad) == ERevASaveResult::Recovered);
 			CheckMaterial(0,1);
 		}
-		else AddError(TEXT("Built test save missing or too small for schema 2"));
+		else AddError(TEXT("Built test save missing or too small for schema 3"));
 		TestTrue(TEXT("Rewind before placement"), Host->RestoreSnapshot(*Before));
 		CheckMaterial(3, 0);
 		// Stand where the side wall will return, testing safe relocation on reload.

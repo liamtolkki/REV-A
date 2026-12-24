@@ -2,6 +2,7 @@
 #include "RevASaveFile.h"
 #include "RevAPickup.h"
 #include "RevAShell.h"
+#include "RevAEquipment.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Engine/OverlapResult.h"
@@ -95,6 +96,7 @@ bool URevASimulationSubsystem::IsShellSiteClear(const reva::ShellPlan& Plan, con
 		Query.AddIgnoredActor(*It);
 	}
 	for (TActorIterator<ARevAShell> It(World); It; ++It) Query.AddIgnoredActor(*It);
+	for (TActorIterator<ARevAEquipment> It(World); It; ++It) Query.AddIgnoredActor(*It);
 	for (TActorIterator<APlayerStart> It(World); It; ++It)
 	{
 		if (Covers(It->GetActorLocation(), 100)) return false;
@@ -122,13 +124,57 @@ bool URevASimulationSubsystem::IsShellSiteClear(const reva::ShellPlan& Plan, con
 
 reva::PlacementStatus URevASimulationSubsystem::CheckShell(const reva::ShellPlan& Plan) const
 {
-	return Simulation.checkShell(Plan, IsShellSiteClear(Plan, Simulation, true));
+	return Simulation.checkShell(Plan, IsShellSiteClear(Plan, Simulation, true), Funding());
 }
 
 reva::PlacementResult URevASimulationSubsystem::PlaceShell(const reva::ShellPlan& Plan)
 {
-	const auto Result = Simulation.placeShell(Plan, IsShellSiteClear(Plan, Simulation, true));
+	const auto Result = Simulation.placeShell(Plan, IsShellSiteClear(Plan, Simulation, true), Funding());
 	if (Result.status == reva::PlacementStatus::Placed) RefreshShells();
+	return Result;
+}
+
+void URevASimulationSubsystem::ToggleDebugConstruction()
+{
+#if !UE_BUILD_SHIPPING
+	bDebugConstruction = !bDebugConstruction;
+#endif
+}
+
+bool URevASimulationSubsystem::IsEquipmentSiteClear(const reva::EquipmentPlan& Plan) const
+{
+	const auto Found = Simulation.shells().find(Plan.building);
+	const auto* Spec = reva::equipmentSpec(Plan.kind);
+	if (Found == Simulation.shells().end() || !Spec) return false;
+	const FTransform Transform = ARevAEquipment::PlacementTransform(Plan, Found->second.plan);
+	const FVector Center = Transform.GetLocation()+FVector(0,0,Spec->height/2.0);
+	return !GetWorld()->OverlapAnyTestByObjectType(Center, Transform.GetRotation(), FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeBox(FVector(Spec->depth,Spec->width,Spec->height)/2));
+}
+
+reva::EquipmentStatus URevASimulationSubsystem::CheckEquipment(const reva::EquipmentPlan& Plan, reva::EquipmentId Moving) const
+{
+	return Simulation.checkEquipment(Plan, IsEquipmentSiteClear(Plan), Funding(), Moving);
+}
+
+reva::EquipmentResult URevASimulationSubsystem::PlaceEquipment(const reva::EquipmentPlan& Plan)
+{
+	const auto Result = Simulation.placeEquipment(Plan,IsEquipmentSiteClear(Plan),Funding());
+	if (Result.status == reva::EquipmentStatus::Placed) RefreshEquipment();
+	return Result;
+}
+
+reva::EquipmentResult URevASimulationSubsystem::MoveEquipment(reva::EquipmentId Id, const reva::EquipmentPlan& Plan)
+{
+	const auto Result = Simulation.moveEquipment(Id,Plan,IsEquipmentSiteClear(Plan));
+	if (Result.status == reva::EquipmentStatus::Moved) RefreshEquipment();
+	return Result;
+}
+
+reva::EquipmentResult URevASimulationSubsystem::RemoveEquipment(reva::EquipmentId Id)
+{
+	const auto Result = Simulation.removeEquipment(Id);
+	if (Result.status == reva::EquipmentStatus::Removed) RefreshEquipment();
 	return Result;
 }
 
@@ -172,6 +218,40 @@ void URevASimulationSubsystem::RefreshShells()
 	}
 }
 
+void URevASimulationSubsystem::RefreshEquipment()
+{
+	const auto& Units = Simulation.equipment();
+	for (auto It = EquipmentActors.CreateIterator(); It; ++It)
+	{
+		const auto Found = Units.find(It.Key());
+		if (IsValid(It.Value()) && Found != Units.end() && It.Value()->GetUnit().plan.kind == Found->second.plan.kind)
+		{
+			It.Value()->SetPlacement(Found->second,Simulation.shells().at(Found->second.plan.building).plan);
+			continue;
+		}
+		if (IsValid(It.Value()))
+		{
+			It.Value()->SetActorEnableCollision(false);
+			It.Value()->SetActorHiddenInGame(true);
+			It.Value()->Destroy();
+		}
+		It.RemoveCurrent();
+	}
+	for (const auto& [Id, Unit] : Units)
+	{
+		if (EquipmentActors.Contains(Id)) continue;
+		const auto& Shell = Simulation.shells().at(Unit.plan.building).plan;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* Actor = GetWorld()->SpawnActor<ARevAEquipment>(ARevAEquipment::StaticClass(), ARevAEquipment::PlacementTransform(Unit.plan,Shell), Params);
+		if (ensure(Actor))
+		{
+			Actor->Initialize(Id,Unit,Shell);
+			EquipmentActors.Add(Id,Actor);
+		}
+	}
+}
+
 void URevASimulationSubsystem::ResolveShellOverlap()
 {
 	auto* Player = GetWorld()->GetFirstPlayerController();
@@ -185,7 +265,7 @@ void URevASimulationSubsystem::ResolveShellOverlap()
 		Capsule->GetScaledCapsuleHalfHeight()-1), Query);
 	for (const auto& Hit : Hits)
 	{
-		if (!Cast<ARevAShell>(Hit.GetActor())) continue;
+		if (!Cast<ARevAShell>(Hit.GetActor()) && !Cast<ARevAEquipment>(Hit.GetActor())) continue;
 		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 		{
 			if (Pawn->TeleportTo(It->GetActorLocation(), Pawn->GetActorRotation())) return;
@@ -210,6 +290,7 @@ bool URevASimulationSubsystem::RestoreSnapshot(const FRevASimulationSnapshot& Sn
 	FractionalMilliseconds = Remainder;
 	PickupsChanged.Broadcast();
 	RefreshShells();
+	RefreshEquipment();
 	ResolveShellOverlap();
 	return true;
 }

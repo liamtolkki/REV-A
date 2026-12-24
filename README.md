@@ -21,6 +21,8 @@ Open crafting with **C** and press **F** to make a stone axe. After four seconds
 
 Press **B** to preview a building shell. Move and turn to position it on the flat yard. Use **X**, **Y**, **H** and **R** to change width, depth, height and orientation. Press **G** on a clear site with enough wood to build. The shell and its paid materials persist in the save.
 
+Collect three additional wood units on the raised teal landing. Press **N** to preview equipment inside a shell, **T** to choose a workbench, press or rack, **R** to rotate and **G** to install it. Face nearby equipment and press **M** to move it or **U** to recover its paid materials. In Development builds, **J** toggles free construction for layout debugging. It keeps all placement and access checks active.
+
 Use **WASD** to move, the **mouse** to look, **Left Shift** to sprint, **Space** to jump and **V** to switch between third and first person.
 
 [Start with the handoff](docs/HANDOFF.md) · [Prototype roadmap](docs/roadmap.md) · [Design index](docs/README.md) · [Contributing](CONTRIBUTING.md)

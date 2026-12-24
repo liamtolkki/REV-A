@@ -92,9 +92,9 @@ bool FRevAPersistenceTest::RunTest(const FString& Parameters)
 
 	TArray<uint8> ValidBytes;
 	if (!TestTrue(TEXT("Read committed save"), FFileHelper::LoadFileToArray(ValidBytes, *Path)) || ValidBytes.Num() < 13) return false;
-	// Schema 1 is the exact prefix of schema 2, without the appended shell count/records.
+	// Empty schema 3 construction state ends with a shell count, last equipment ID and equipment count.
 	TArray<uint8> Legacy = ValidBytes;
-	Legacy.SetNum(Legacy.Num() - sizeof(uint32));
+	Legacy.SetNum(Legacy.Num() - 2*sizeof(uint32) - sizeof(uint64));
 	Legacy[4] = 1;
 	const uint32 LegacyCrc = FCrc::MemCrc32(Legacy.GetData() + 12, Legacy.Num() - 12);
 	FMemory::Memcpy(Legacy.GetData() + 8, &LegacyCrc, sizeof(LegacyCrc));

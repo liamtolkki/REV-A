@@ -1,6 +1,6 @@
 # Test yard
 
-**Implemented through M008.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
+**Implemented through M009.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
 
 | Control | Action |
 | --- | --- |
@@ -20,6 +20,11 @@
 | X / Y / H | Cycle width, depth and height in the preview |
 | R | Rotate the entrance 90° |
 | G | Place the previewed shell |
+| N | Open or cancel the equipment preview |
+| T | Cycle workbench, hand press and storage rack |
+| R / G | Rotate and confirm equipment placement or move |
+| M / U | Move or recover nearby targeted equipment |
+| J | Toggle free construction in Development builds |
 
 ## Gather the starting materials
 
@@ -53,11 +58,23 @@ The four-second recipe and three-unit harvest are experimental. The fixed 60 Hz 
 3. Move the preview over an obstruction to see the red outline and site message. Amber indicates missing wood. A clear, affordable site uses teal. The deck must support the whole footprint at zero elevation. Keep clear of the player, Player Start, live sources, the tree stump, course geometry and other shells.
 4. Press **G** at a clear site. The wood moves from inventory into the shell and the preview closes. Walk through the 1.2 m opening and check the solid floor, rear wall, side walls and roof. The empty interior remains usable for future equipment. Press K, restart Play and press L to restore the same building, orientation and material balance.
 
-The [construction record](simulation-architecture.md#m008--construction) is independent of the visual model. This first experiment uses grid-only placement, primitive panels and an instant material charge. Larger combinations can require more than the starting tree's three wood. Move, demolish, recover materials, build on slopes and reuse inside layouts in later milestones.
+The [construction record](simulation-architecture.md#m008--construction) is independent of the visual model. This first experiment uses grid-only placement, primitive panels and an instant material charge. Larger combinations can require more than the starting tree's three wood. Collect three extra wood units from the loose timber on the raised teal landing at (1.00, −7.80, 1.00) m (source 50), accessible by climbing the steps. This is a separate salvage source with no tool requirement. The original four-source route remains unchanged.
+
+## Install and reuse equipment
+
+1. Use the tree and the raised landing timber to obtain six wood. Build a 4 × 4 × 3 m shell with four wood, leaving two for equipment. A smaller shell may leave too little access space for two units.
+2. Enter the shell. Press **N** for an equipment preview, then move and turn so the centre 1.5 m ahead sits inside the shell. The preview snaps to a 25 cm interior grid. **T** cycles the workbench, hand press and storage rack. **R** turns the service face 90° relative to the shell entrance. The outline shows the physical volume, service area and named connection positions.
+3. Each unit costs one wood. The preview reports insufficient wood, intersecting geometry, or blocked access before G commits. The entrance apron and a route to each unit's one-metre service area must be clear.
+4. Face a nearby unit, within 2.5 m and with a clear line of sight. Press **M** to select its move preview, then reposition or rotate it and press G. N cancels the move. The unit stays in its original position until confirmed. A move keeps its ID and paid wood. Press **U** on a targeted unit to recover exactly the wood it cost, subject to available output capacity. Remove the workshop's two units and place a storage rack in the same shell to test reuse.
+5. Save with K and load with L after installing, moving, removing and reusing the shell. Check that the same shell, equipment IDs, orientation, material balance and depleted sources return. Models have prototype connection markers and physical bounds with independent geometry. Active processing and storage transfers are later milestones.
+
+## Free construction debug mode
+
+In a Development game or editor session, press **J** to toggle free construction. The HUD shows `DEBUG · FREE CONSTRUCTION` while active. B and N previews display a zero wood charge. All footprint, physical clearance and access checks still apply. Free shells and units record zero paid wood and any recovery from a free unit yields zero. Existing paid units retain their actual material cost even while debug is enabled. The toggle starts off in each new game session, and saved debug-built structures remain in saved layouts. Use J again to return to normal material costs.
 
 ## Save and resume
 
-Press **K** during work, after harvesting or after construction. The HUD reports `Game saved` on success. Stop Play, start again, then press **L**. Inventory, equipment, sources, reservations, progress, stalls, elapsed simulation time and placed shells return to the saved point. Each new session starts empty until you load. The player starts at the default spawn in a new session. Loading within a session keeps the current character position and camera, closes the recipe and build panels and replaces the simulation state. If a restored shell intersects the character, the adapter attempts to move the character to Player Start.
+Press **K** during work, after harvesting or after construction. The HUD reports `Game saved` on success. Stop Play, start again, then press **L**. Inventory, axe state, sources, reservations, progress, stalls, elapsed simulation time, placed shells and installed equipment return to the saved point. Each new session starts empty until you load. The player starts at the default spawn in a new session. Loading within a session keeps the current character position and camera, closes the recipe and placement panels and replaces the simulation state. If a restored shell or unit intersects the character, the adapter attempts to move the character to Player Start.
 
 There is one manual save per map in `RevA/Saved/SaveGames` with a previous-save backup. Editor Play and the uncooked game share the TestYard slot. If the primary save is invalid or missing, L attempts its backup and reports `Backup loaded` when successful. `No saved game` and `Invalid save` leave the current game running unchanged. The prototype has no autosave, slot picker or player-facing way to create or clear a crafting stall. A recovered backup may rewind to an earlier save. See the [persistence contract](simulation-architecture.md#m007--disk-persistence).
 

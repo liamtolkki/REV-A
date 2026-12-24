@@ -30,7 +30,7 @@ void ARevAShell::Initialize(reva::BuildingId Id, const reva::Shell& Shell)
 	const auto& Plan = Record.plan;
 	SetActorLocationAndRotation(FVector(Plan.x, Plan.y, 0), FRotator(0, Plan.quarterTurns * 90, 0));
 	const double W = Plan.width, D = Plan.depth, H = Plan.height;
-	constexpr double Slab = 8, Wall = 10, Door = 120;
+	constexpr double Slab = reva::ShellSlabCm, Wall = reva::ShellWallCm, Door = reva::ShellDoorCm;
 	Parts.Add({{0, 0, Slab/2}, {D, W, Slab}, false});
 	Parts.Add({{0, 0, H-Slab/2}, {D, W, Slab}, false});
 	const double WallHeight = H-2*Slab;
