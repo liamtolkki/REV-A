@@ -18,7 +18,24 @@ if ($LASTEXITCODE -ne 0) { throw 'Editor build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Game build failed' }
 ```
 
-Both targets compiled and linked. The editor build warned about the bundled Fab plugin's missing ToolsetRegistry dependency declaration. Building the game target does not cook or package content. To work interactively, open [RevA.uproject](../../RevA/RevA.uproject) after building the editor target. Generated Visual Studio solutions are optional.
+Both targets compiled and linked for M003. [RevA.Build.cs](../../RevA/Source/RevA/RevA.Build.cs) adds the sibling `Simulation/src` directory to the runtime module and makes `Simulation/include` available to that module. Keep both top-level directories together. No CMake build or prebuilt library is needed for Unreal. Run the [standalone tests](../../Simulation/README.md) separately.
+
+If Live Coding blocks the build, save and close the editor before retrying. The editor build warned about the bundled Fab plugin's missing ToolsetRegistry dependency declaration. Building the game target does not cook or package content. To work interactively, open [RevA.uproject](../../RevA/RevA.uproject) after building the editor target. Generated Visual Studio solutions are optional.
+
+## M003 simulation automation
+
+After building the editor, run this in the same PowerShell session with a working graphics device. Each run writes a fresh report under the ignored `RevA/Saved/Automation` directory. The editor exits automatically.
+
+```powershell
+$Report = Join-Path (Split-Path $Project) "Saved/Automation/M003-$([guid]::NewGuid())"
+& "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -unattended -RenderOffscreen -nosound -nop4 -NoSplash -NoLiveCoding "-ExecCmds=Automation RunTests RevA.Simulation; SoftQuit" "-ReportExportPath=$Report" -stdout
+if ($LASTEXITCODE -ne 0) { throw "Editor automation failed ($LASTEXITCODE)" }
+$Result = Get-Content -Raw -LiteralPath "$Report/index.json" -ErrorAction Stop | ConvertFrom-Json
+$Result.tests | Select-Object fullTestPath,state,errors,warnings
+if ($Result.succeeded -ne 2 -or $Result.failed -ne 0) { throw 'Expected both M003 tests to pass' }
+```
+
+The [Unreal tests](../../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) create temporary game worlds. Expect `RevA.Simulation.WorldTime` and `RevA.Simulation.Replay` to succeed. Inspect `$Report/index.json` and `RevA/Saved/Logs/RevA.log` for failures. The tests need no authored level or player input.
 
 ## Offscreen editor check
 
@@ -35,6 +52,6 @@ Expect initialization and exit, no fatal errors and unchanged project config. Th
 
 ## What belongs in Git
 
-Keep the descriptor, shared configuration, source and authored content. The blank project uses the engine's OpenWorld template and has no project assets yet. See [LFS patterns](../../.gitattributes) and [ignored outputs](../../.gitignore). Inspect new assets with `git lfs ls-files` after staging. Keep shared content outside `Content/Developers`.
+Keep the descriptor, shared configuration, source and authored content. The project uses the engine's OpenWorld template and has no project assets yet. See [LFS patterns](../../.gitattributes) and [ignored outputs](../../.gitignore). Inspect new assets with `git lfs ls-files` after staging. Keep shared content outside `Content/Developers`.
 
 Android File Server is disabled in the descriptor. Its editor plugin can write a generated token into shared engine config. Keep credentials and local paths out of Git. Review staged configuration before committing.

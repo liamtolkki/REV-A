@@ -36,7 +36,19 @@ The [replay test](../../Simulation/tests/ReplayTests.cpp) uses a provisional rec
 | 5,300 ms | The job finishes with one axe and one spare stick. All three sources are depleted. |
 | 10,000 ms | Further advances and restoration produce no extra output. |
 
-The test compares the full clock, source map, available stock and job state at six checkpoints against a run without reloads. Update intervals are capped at 1, 17, 333 or 10,000 ms. Snapshots own independent copies. Disk persistence and an Unreal adapter remain separate work.
+The test compares the full clock, source map, available stock and job state at six checkpoints against a run without reloads. Update intervals are capped at 1, 17, 333 or 10,000 ms. Snapshots own independent copies. Disk persistence remains open.
+
+## M003 — Unreal integration
+
+**Implemented** — Unreal Build Tool compiles the core directly into the RevA runtime module. Each Game or Play In Editor world owns one [URevASimulationSubsystem](../../RevA/Source/RevA/Private/RevASimulationSubsystem.h). Editor and preview worlds do not create one. New worlds start empty. Level changes require explicit state transfer if progress should survive.
+
+From C++ in the RevA module, obtain the subsystem with `World->GetSubsystem<URevASimulationSubsystem>()` and check for null. Call `AddPickup`, `Gather`, `StartCraft` and `SetBlocked` on the game thread. Commands execute immediately at the most recent simulation time, in call order. Read the core through `GetSimulation()` for presentation. Actors should keep a stable pickup ID and query the core for the remaining count.
+
+The [tick implementation](../../RevA/Source/RevA/Private/RevASimulationSubsystem.cpp) converts Unreal game seconds to whole milliseconds and carries the fractional remainder into the next frame. A paused world stops ticking. A blocked craft still advances world time. Negative, non-finite or unrepresentable deltas leave state unchanged. The adapter does not sample wall time or generate random values.
+
+Use `SaveSnapshot` and `RestoreSnapshot` at the Unreal boundary. They capture the core and the fractional millisecond together. Restore rejects a non-finite remainder or a value outside [0, 1) ms. The snapshots are in memory only.
+
+The [automation tests](../../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) check tick dispatch, pause, isolated worlds and fractional saves. The replay drives the adapter with half-millisecond frames and compares full core snapshots against a separate simulation taking one integer step per interval. It restores halfway, while blocked and after completion. See the [test commands](build.md).
 
 ## Later experiments
 

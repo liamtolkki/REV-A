@@ -6,7 +6,8 @@
 
 - **M001 complete** — [Unreal C++ project and build](technical/build.md), Git LFS and source control hygiene.
 - **M002 complete** — [standalone C++20 simulation](../Simulation/README.md) with [gathering, timed crafting, in-memory snapshots and repeatable replay](technical/simulation-architecture.md).
-- **M003 proposed** — connect the core to Unreal. Reproduce the standalone pickup and craft outcomes through a client adapter before building the playable map.
+- **M003 complete** — the [Unreal world subsystem](technical/simulation-architecture.md) runs the shared core. [Editor automation](technical/build.md) checks timing, world isolation and the M002 replay.
+- **M004 proposed** — build a flat test map with a controllable character and evaluate camera perspective, movement and reach on foot.
 
 ## 0.0.1 — From empty hands to a tool
 

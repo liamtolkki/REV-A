@@ -2,6 +2,8 @@
 
 The `RevASimulation` static library and its CTest executables use C++20 and the standard library. They run independently of Unreal. The [M002 replay](tests/ReplayTests.cpp) exercises the whole path from empty hands to a stone axe.
 
+The [Unreal client](../docs/technical/build.md) compiles the same source files with its own toolchain. Keep engine headers and frame conversion in the [world subsystem](../RevA/Source/RevA/Private/RevASimulationSubsystem.h). Add new core translation units to `src` and [CMakeLists.txt](CMakeLists.txt). Keep standalone test programs in `tests`.
+
 ## Build and test
 
 Install the C++ CMake tools for Windows component in Visual Studio. Run these commands from the repository root in PowerShell. They add the bundled tools to PATH for this shell.
