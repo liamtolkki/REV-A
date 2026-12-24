@@ -12,7 +12,7 @@ set_target_properties(RevASimulation PROPERTIES CXX_EXTENSIONS OFF)
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test IN ITEMS SimulationClock Inventory Gathering Crafting Replay Harvesting)
+    foreach(test IN ITEMS SimulationClock Inventory Gathering Crafting Replay Harvesting SnapshotValidation)
         add_executable(${test}Tests tests/${test}Tests.cpp)
         target_link_libraries(${test}Tests PRIVATE RevASimulation)
         add_test(NAME ${test} COMMAND ${test}Tests)

@@ -17,7 +17,7 @@ A steel mill can supply a nearby cement works with processed slag. Finish a majo
 
 The [Unreal Engine 5.9 project](RevA/RevA.uproject) opens on the [test yard](docs/technical/test-yard.md). Follow the [Windows build guide](docs/technical/build.md), then press **Play** in the editor. Press **E** to collect the marked stone. Walk up the lane and press **E** again at the sticks and the green plant. The inventory in the upper left shows what you hold.
 
-Open crafting with **C** and press **F** to make a stone axe. After four seconds, press **1** to equip it. Turn right at the plant, walk up to the tree and press **E** to harvest three wood. Restarting Play resets the yard.
+Open crafting with **C** and press **F** to make a stone axe. After four seconds, press **1** to equip it. Turn right at the plant, walk up to the tree and press **E** to harvest three wood. Press **K** to save your simulation and **L** to reload it, even after restarting Play.
 
 Use **WASD** to move, the **mouse** to look, **Left Shift** to sprint, **Space** to jump and **V** to switch between third and first person.
 

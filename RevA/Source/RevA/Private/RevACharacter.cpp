@@ -183,6 +183,8 @@ void ARevACharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Bindings->BindAction(Action(EKeys::C), ETriggerEvent::Started, this, &ARevACharacter::ToggleRecipe);
 	Bindings->BindAction(Action(EKeys::F), ETriggerEvent::Started, this, &ARevACharacter::CraftAxe);
 	Bindings->BindAction(Action(EKeys::One), ETriggerEvent::Started, this, &ARevACharacter::ToggleAxe);
+	Bindings->BindAction(Action(EKeys::K), ETriggerEvent::Started, this, &ARevACharacter::SaveGame);
+	Bindings->BindAction(Action(EKeys::L), ETriggerEvent::Started, this, &ARevACharacter::LoadGame);
 }
 
 void ARevACharacter::PawnClientRestart()
@@ -303,4 +305,33 @@ void ARevACharacter::ToggleAxe()
 			else HUD->ShowFeedback(bEquip ? TEXT("Axe equipped") : TEXT("Axe stowed"));
 		}
 	}
+}
+
+void ARevACharacter::SaveGame()
+{
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	const auto* Player = Cast<APlayerController>(Controller);
+	if (!Host || !Player) return;
+	const auto Result = Host->SaveToDisk(Host->GetSavePath());
+	if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD()))
+	{
+		HUD->ShowFeedback(Result == ERevASaveResult::Saved ? TEXT("Game saved") : TEXT("Save failed"));
+	}
+}
+
+void ARevACharacter::LoadGame()
+{
+	auto* Host = GetWorld()->GetSubsystem<URevASimulationSubsystem>();
+	const auto* Player = Cast<APlayerController>(Controller);
+	if (!Host || !Player) return;
+	const auto Result = Host->LoadFromDisk(Host->GetSavePath());
+	const TCHAR* Message = TEXT("Invalid save");
+	switch (Result)
+	{
+	case ERevASaveResult::Loaded: Message = TEXT("Game loaded"); bRecipeOpen = false; break;
+	case ERevASaveResult::Recovered: Message = TEXT("Backup loaded"); bRecipeOpen = false; break;
+	case ERevASaveResult::Missing: Message = TEXT("No saved game"); break;
+	default: break;
+	}
+	if (auto* HUD = Cast<ARevAHUD>(Player->GetHUD())) HUD->ShowFeedback(Message);
 }

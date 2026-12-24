@@ -43,32 +43,45 @@ struct CraftResult
 
 class Simulation
 {
+public:
     struct Source
     {
         Stack stack;
+        Quantity initialQuantity;
         bool requiresAxe;
         bool operator==(const Source&) const = default;
     };
 
-public:
-    // Only a running simulation can populate a snapshot. Restores copy all owned state.
-    class Snapshot
+    // Untrusted persistence records must pass validation before becoming a snapshot.
+    struct State
     {
-    public:
-        bool operator==(const Snapshot&) const = default;
-
-    private:
-        friend class Simulation;
         SimulationClock clock;
         std::map<PickupId, Source> pickups;
         Inventory available;
         bool axeEquipped = false;
         std::optional<Craft> craft;
+        bool operator==(const State&) const = default;
+    };
+
+    class Snapshot
+    {
+    public:
+        Snapshot() = default;
+        [[nodiscard]] const State& data() const & noexcept { return data_; }
+        const State& data() const && = delete;
+        bool operator==(const Snapshot&) const = default;
+
+    private:
+        friend class Simulation;
+        explicit Snapshot(const State& data) : data_(data) {}
+        State data_;
     };
 
     Simulation() = default;
-    explicit Simulation(const Snapshot& snapshot) : state_(snapshot) {}
-    [[nodiscard]] Snapshot snapshot() const { return state_; }
+    explicit Simulation(const Snapshot& snapshot) : state_(snapshot.data_) {}
+    [[nodiscard]] Snapshot snapshot() const { return Snapshot(state_); }
+    [[nodiscard]] static std::optional<Snapshot> validateSnapshot(const State& data);
+    [[nodiscard]] bool matchesSources(const Snapshot& snapshot) const noexcept;
 
     [[nodiscard]] Duration elapsed() const noexcept { return state_.clock.elapsed(); }
     [[nodiscard]] const Inventory& inventory() const noexcept { return state_.available; }
@@ -85,6 +98,6 @@ public:
     [[nodiscard]] bool advance(Duration delta) noexcept;
 
 private:
-    Snapshot state_;
+    State state_;
 };
 }

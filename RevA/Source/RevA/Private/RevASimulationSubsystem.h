@@ -4,11 +4,16 @@
 #include "reva/Simulation.h"
 #include "RevASimulationSubsystem.generated.h"
 
-// In-memory saves must include frame time that has not yet reached the core.
+// Saves include frame time that has not yet reached the core.
 struct FRevASimulationSnapshot
 {
 	reva::Simulation::Snapshot Core;
 	double FractionalMilliseconds = 0.0;
+};
+
+enum class ERevASaveResult : uint8
+{
+	Saved, Loaded, Recovered, Missing, Invalid, WriteFailed
 };
 
 UCLASS()
@@ -32,6 +37,12 @@ public:
 	[[nodiscard]] const reva::Simulation& GetSimulation() const { return Simulation; }
 	[[nodiscard]] FRevASimulationSnapshot SaveSnapshot() const;
 	[[nodiscard]] bool RestoreSnapshot(const FRevASimulationSnapshot& Snapshot);
+	[[nodiscard]] ERevASaveResult SaveToDisk(const FString& Path);
+	[[nodiscard]] ERevASaveResult LoadFromDisk(const FString& Path);
+	FString GetSavePath() const;
+#if WITH_DEV_AUTOMATION_TESTS
+	void SetTestSavePath(const FString& Path) { TestSavePath = Path; }
+#endif
 	DECLARE_EVENT(URevASimulationSubsystem, FPickupsChanged);
 	FPickupsChanged& OnPickupsChanged() { return PickupsChanged; }
 
@@ -43,4 +54,7 @@ private:
 	const reva::Recipe AxeRecipe = reva::stoneAxeRecipe();
 	FPickupsChanged PickupsChanged;
 	double FractionalMilliseconds = 0.0;
+#if WITH_DEV_AUTOMATION_TESTS
+	FString TestSavePath;
+#endif
 };

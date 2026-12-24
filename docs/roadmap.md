@@ -10,7 +10,8 @@
 - **M004 complete** — the [test yard](technical/test-yard.md) supports walking, sprinting, jumping, collision and switching camera perspectives. The gold line marks a measured two-metre approach to the barrier.
 - **M005 complete** — [interactive gathering](technical/test-yard.md) in both views, with reach and obstruction checks, a pickup prompt and live material counts. The [game client test](technical/build.md) checks retries and snapshot restoration.
 - **M006 complete** — [craft and equip a stone axe](technical/test-yard.md), then harvest wood from a tree. The [client test](technical/build.md) checks missing inputs, blocked work, in-memory restoration, equipment and single-use harvesting.
-- **M007 proposed** — save and load across game sessions, then validate the full 0.0.1 loop and record first-time player feedback.
+- **M007 complete** — [versioned persistent saves](technical/simulation-architecture.md#m007--disk-persistence), backup recovery and K/L controls. The 0.0.1 material loop is covered by standalone, editor and separate game client tests. First-time human playtest feedback remains open.
+- **M008 proposed** — begin the 0.0.2 construction checkpoint with a placeable building shell and persistent placement identity. Record first-time feedback on the 0.0.1 opening.
 
 ## 0.0.1 — From empty hands to a tool
 

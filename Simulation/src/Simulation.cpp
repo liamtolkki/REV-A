@@ -8,6 +8,50 @@ Recipe stoneAxeRecipe()
             {Item::StoneAxe, 1}, std::chrono::seconds{4}};
 }
 
+std::optional<Simulation::Snapshot> Simulation::validateSnapshot(const State& data)
+{
+    for (const auto& [id, source] : data.pickups)
+    {
+        if (source.stack.item >= Item::Count || source.initialQuantity <= 0 ||
+            (source.stack.quantity != 0 && source.stack.quantity != source.initialQuantity) ||
+            (source.requiresAxe && source.stack.item != Item::Wood))
+        {
+            return std::nullopt;
+        }
+    }
+    if (data.axeEquipped && data.available.count(Item::StoneAxe) == 0)
+    {
+        return std::nullopt;
+    }
+    if (data.craft)
+    {
+        const auto& job = *data.craft;
+        if (job.reserved == Inventory{} || !data.available.canAdd(job.output) ||
+            job.duration <= Duration::zero() || job.progress < Duration::zero() ||
+            job.progress >= job.duration || job.progress > data.clock.elapsed())
+        {
+            return std::nullopt;
+        }
+    }
+    return Snapshot(data);
+}
+
+bool Simulation::matchesSources(const Snapshot& snapshot) const noexcept
+{
+    const auto& sources = snapshot.data_.pickups;
+    if (sources.size() != state_.pickups.size()) return false;
+    for (const auto& [id, placed] : state_.pickups)
+    {
+        const auto it = sources.find(id);
+        if (it == sources.end() || it->second.stack.item != placed.stack.item ||
+            it->second.initialQuantity != placed.initialQuantity || it->second.requiresAxe != placed.requiresAxe)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 std::optional<Stack> Simulation::pickup(PickupId id) const
 {
     const auto it = state_.pickups.find(id);
@@ -20,12 +64,12 @@ std::optional<Stack> Simulation::pickup(PickupId id) const
 
 bool Simulation::addPickup(PickupId id, Stack stack)
 {
-    return stack.valid() && state_.pickups.emplace(id, Source{stack, false}).second;
+    return stack.valid() && state_.pickups.emplace(id, Source{stack, stack.quantity, false}).second;
 }
 
 bool Simulation::addTree(PickupId id, Quantity wood)
 {
-    return wood > 0 && state_.pickups.emplace(id, Source{{Item::Wood, wood}, true}).second;
+    return wood > 0 && state_.pickups.emplace(id, Source{{Item::Wood, wood}, wood, true}).second;
 }
 
 bool Simulation::setAxeEquipped(bool equipped) noexcept

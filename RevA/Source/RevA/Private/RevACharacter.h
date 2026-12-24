@@ -46,6 +46,8 @@ private:
 	void ToggleRecipe();
 	void CraftAxe();
 	void ToggleAxe();
+	void SaveGame();
+	void LoadGame();
 	bool bRecipeOpen = false;
 
 	UPROPERTY()

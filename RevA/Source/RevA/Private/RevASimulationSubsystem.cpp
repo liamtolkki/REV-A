@@ -1,4 +1,7 @@
 #include "RevASimulationSubsystem.h"
+#include "RevASaveFile.h"
+#include "Engine/World.h"
+#include "Misc/Paths.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(RevASimulationSubsystem)
 
@@ -80,4 +83,28 @@ bool URevASimulationSubsystem::RestoreSnapshot(const FRevASimulationSnapshot& Sn
 	FractionalMilliseconds = Remainder;
 	PickupsChanged.Broadcast();
 	return true;
+}
+
+FString URevASimulationSubsystem::GetSavePath() const
+{
+#if WITH_DEV_AUTOMATION_TESTS
+	if (!TestSavePath.IsEmpty()) return TestSavePath;
+#endif
+	return FPaths::ProjectSavedDir() / TEXT("SaveGames") / (UWorld::RemovePIEPrefix(GetWorld()->GetMapName()) + TEXT(".sav"));
+}
+
+ERevASaveResult URevASimulationSubsystem::SaveToDisk(const FString& Path)
+{
+	return RevASaveFile::Save(Path, SaveSnapshot());
+}
+
+ERevASaveResult URevASimulationSubsystem::LoadFromDisk(const FString& Path)
+{
+	FRevASimulationSnapshot Candidate;
+	const auto Result = RevASaveFile::Load(Path, Simulation, Candidate);
+	if (Result == ERevASaveResult::Loaded || Result == ERevASaveResult::Recovered)
+	{
+		if (!RestoreSnapshot(Candidate)) return ERevASaveResult::Invalid;
+	}
+	return Result;
 }

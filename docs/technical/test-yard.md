@@ -1,6 +1,6 @@
 # Test yard
 
-**Implemented through M006.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
+**Implemented through M007.** Build the [Win64 editor](build.md), open [RevA.uproject](../../RevA/RevA.uproject) and press Play with the default Player Start. Click the viewport if it lacks focus. [TestYard](../../RevA/Content/Maps/TestYard.umap) is the default map for the game and editor.
 
 | Control | Action |
 | --- | --- |
@@ -14,6 +14,8 @@
 | C | Open or close the stone axe recipe while idle |
 | F | Start the displayed recipe |
 | 1 | Equip or stow a finished stone axe |
+| K | Save the current simulation to disk |
+| L | Load the saved simulation or recover the previous valid save |
 
 ## Gather the starting materials
 
@@ -38,7 +40,13 @@ Face a pickup to select it. The nearest unobstructed source within 9 m and 60° 
 
 Tree 40 stands at (−3.90, 3.40, 0) m. Its marker is 1.30 m high. The 0.48 m diameter trunk blocks the player and visibility until harvest. The selection trace ignores only the player and the candidate itself. The canopy, branches and 0.28 m stump have no collision. The [simulation](simulation-architecture.md) owns the yield and equipment state.
 
-The four-second recipe and three-unit harvest are experimental. The fixed 60 Hz [client test](build.md) first observed the axe about six simulation seconds after starting its scripted input sequence, including the missing-material check and walking. Restoring the halfway snapshot rewinds the simulated stall. Human time to first tool and prompt clarity still need a playtest. Restarting Play resets the yard.
+The four-second recipe and three-unit harvest are experimental. The fixed 60 Hz [client test](build.md) first observed the axe about six simulation seconds after starting its scripted input sequence, including the missing-material check and walking. Restoring the halfway snapshot rewinds the simulated stall. Human time to first tool and prompt clarity still need a playtest.
+
+## Save and resume
+
+Press **K** during work or after harvesting. The HUD reports `Game saved` on success. Stop Play, start again, then press **L**. Inventory, equipment, sources, reservations, progress, stalls and elapsed simulation time return to the saved point. Each new session starts empty until you load. The player starts at the default spawn in a new session. Loading within a session keeps the current character position and camera, closes the recipe panel and replaces the simulation state.
+
+There is one manual save per map in `RevA/Saved/SaveGames` with a previous-save backup. Editor Play and the uncooked game share the TestYard slot. If the primary save is invalid or missing, L attempts its backup and reports `Backup loaded` when successful. `No saved game` and `Invalid save` leave the current game running unchanged. The prototype has no autosave, slot picker or player-facing way to create or clear a crafting stall. A recovered backup may rewind to an earlier save. See the [persistence contract](simulation-architecture.md#m007--disk-persistence).
 
 ## Walk the course
 

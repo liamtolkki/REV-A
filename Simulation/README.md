@@ -26,7 +26,7 @@ Verified on Windows 11 x64 with CMake and CTest 4.3.1-msvc1, Visual Studio 18.13
 
 ## Test coverage
 
-CTest runs six tests in each configuration. The checks stay active in Release.
+CTest runs seven tests in each configuration. The checks stay active in Release.
 
 | Test | What it verifies |
 | --- | --- |
@@ -36,6 +36,7 @@ CTest runs six tests in each configuration. The checks stay active in Release.
 | [Crafting](tests/CraftingTests.cpp) | Adjustable recipes, repeated inputs, invalid commands, reservations, oversized timesteps and output capacity. |
 | [Replay](tests/ReplayTests.cpp) | Missing fiber, blocked work, restoration and identical snapshots across update schedules. |
 | [Harvesting](tests/HarvestingTests.cpp) | Tree registration, tool ownership, bare hands, equipment, protected output capacity and restoration around a single harvest. |
+| [SnapshotValidation](tests/SnapshotValidationTests.cpp) | Valid records, invalid source quantities, mismatched source definitions, equipment ownership, job reservations, progress and output capacity. |
 
 ## Using the core
 
@@ -45,7 +46,7 @@ Pass `stoneAxeRecipe()` or an edited copy to `startCraft`. Check the status and 
 
 Use `addTree(id, wood)` for an axe-gated source. It shares the pickup ID space. Call `setAxeEquipped(true)` after crafting, then `gather(id)` to transfer the wood once. An equipped axe remains in inventory and cannot be reserved as an ingredient. Call `setAxeEquipped(false)` to stow it.
 
-Save with `const auto saved = world.snapshot()` and restore with `reva::Simulation restored(saved)`. Each instance owns its data. The snapshot is an in-process value with no disk format. See the [simulation contract and example](../docs/technical/simulation-architecture.md) for failure cases and command order.
+Save with `const auto saved = world.snapshot()` and restore with `reva::Simulation restored(saved)`. Each instance owns its data. `saved.data()` exposes the snapshot record for serialization. Create an untrusted `Simulation::State` and call `Simulation::validateSnapshot` to obtain a restorable snapshot. `matchesSources` checks the IDs, items, original quantities and tool requirements against registered sources. Disk I/O and fractional frame time belong to the Unreal adapter. See the [simulation contract and example](../docs/technical/simulation-architecture.md) for failure cases and command order.
 
 ## Clock contract
 

@@ -132,6 +132,9 @@ void ARevAHUD::DrawHUD()
 	DrawInventory(Sim, Pawn->IsRecipeOpen());
 	if (Sim.craft() || Pawn->IsRecipeOpen()) DrawRecipe(Sim, Host->GetAxeRecipe());
 	DrawInteraction(Sim, *Pawn);
+	const float Y = Canvas->SizeY - 43*HudScale;
+	DrawRect(Panel, 24*HudScale, Y-25*HudScale, 214*HudScale, 50*HudScale);
+	Label(TEXT("K  Save     L  Load"), 131*HudScale, Y, FLinearColor::White, 1.1f, 0.5f);
 }
 
 void ARevAHUD::Label(const FString& Text, float X, float Y, FLinearColor Color, float Size, float Align)

@@ -10,6 +10,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Misc/Paths.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRevACraftingTest, "RevA.Crafting.FirstTool",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
@@ -43,6 +44,12 @@ bool FRevACraftingTest::RunTest(const FString& Parameters)
 	const auto Start = Host->GetSimulation().elapsed();
 	const auto Halfway = MakeShared<FRevASimulationSnapshot>();
 	const auto Blocked = MakeShared<reva::Craft>();
+	FString SavePath;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("RevATestSavePath="), SavePath))
+	{
+		SavePath = FPaths::ProjectSavedDir() / TEXT("Automation") / (FGuid::NewGuid().ToString() + TEXT(".sav"));
+	}
+	Host->SetTestSavePath(SavePath);
 	const auto CheckTree = [=, this](bool bStanding)
 	{
 		const auto& Sim = Host->GetSimulation();
@@ -102,6 +109,11 @@ bool FRevACraftingTest::RunTest(const FString& Parameters)
 		*Halfway = Host->SaveSnapshot();
 		Input.Capture(TEXT("CraftProgress"));
 	});
+	Input.Tap(EKeys::K);
+	Input.After(2, [=, this]()
+	{
+		TestTrue(TEXT("Save halfway fixture for fresh session"), Host->SaveToDisk(SavePath + TEXT(".halfway")) == ERevASaveResult::Saved);
+	});
 	Input.After(2, [=, this]()
 	{
 		if (TestTrue(TEXT("Block job"), Host->SetBlocked(true))) *Blocked = *Host->GetSimulation().craft();
@@ -110,6 +122,7 @@ bool FRevACraftingTest::RunTest(const FString& Parameters)
 	{
 		const auto& Job = Host->GetSimulation().craft();
 		TestTrue(TEXT("Stall preserves progress and inputs"), Job && Job->blocked && *Job == *Blocked);
+		TestTrue(TEXT("Save blocked fixture for fresh session"), Host->SaveToDisk(SavePath + TEXT(".blocked")) == ERevASaveResult::Saved);
 		Input.Capture(TEXT("CraftBlocked"));
 	});
 	Input.After(2, [=, this]()
@@ -174,6 +187,23 @@ bool FRevACraftingTest::RunTest(const FString& Parameters)
 		CheckAxe(true, true);
 		TestTrue(TEXT("Cannot harvest twice"), Host->Gather(40) == reva::GatherResult::Depleted);
 		TestTrue(TEXT("Retry leaves state untouched"), Host->SaveSnapshot().Core == Finished.Core);
+	});
+	Input.Tap(EKeys::K);
+	Input.After(2, [=, this]()
+	{
+		Input.Capture(TEXT("SaveHarvest"));
+	});
+	Input.After(2, [=, this]()
+	{
+		TestTrue(TEXT("Rewind to halfway before loading from disk"), Host->RestoreSnapshot(*Halfway));
+		CheckTree(true);
+	});
+	Input.Tap(EKeys::L);
+	Input.After(4, [=, this]()
+	{
+		CheckTree(false);
+		CheckAxe(true, true);
+		Input.Capture(TEXT("LoadHarvest"));
 	});
 	return true;
 }

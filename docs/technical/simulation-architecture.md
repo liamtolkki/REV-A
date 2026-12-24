@@ -6,7 +6,7 @@
 
 Share immutable specifications by manufacturer, part and revision. Store location, load, wear, controller memory and faults on individual units. Represent shipments and jobs with identities so transfers and retries can be reconciled.
 
-Keep simulation independent of camera detail. Compare aggregated and detailed runs for mass, energy, outage order and pending jobs. Preserve random state and scheduled events through saves. The storage format remains open.
+Keep simulation independent of camera detail. Compare aggregated and detailed runs for mass, energy, outage order and pending jobs. Preserve random state and scheduled events through saves. The long-term storage format remains open. M007 establishes a versioned prototype format.
 
 ## M002 — standalone simulation core
 
@@ -36,7 +36,7 @@ The [replay test](../../Simulation/tests/ReplayTests.cpp) uses a provisional rec
 | 5,300 ms | The job finishes with one axe and one spare stick. All three sources are depleted. |
 | 10,000 ms | Further advances and restoration produce no extra output. |
 
-The test compares the full clock, source map, available stock and job state at six checkpoints against a run without reloads. Update intervals are capped at 1, 17, 333 or 10,000 ms. Snapshots own independent copies. Disk persistence remains open.
+The test compares the full clock, source map, available stock and job state at six checkpoints against a run without reloads. Update intervals are capped at 1, 17, 333 or 10,000 ms. Snapshots own independent copies.
 
 ## M003 — Unreal integration
 
@@ -46,7 +46,7 @@ From C++ in the RevA module, obtain the subsystem with `World->GetSubsystem<URev
 
 The [tick implementation](../../RevA/Source/RevA/Private/RevASimulationSubsystem.cpp) converts Unreal game seconds to whole milliseconds and carries the fractional remainder into the next frame. A paused world stops ticking. A blocked craft still advances world time. Negative, non-finite or unrepresentable deltas leave state unchanged. The adapter does not sample wall time or generate random values.
 
-Use `SaveSnapshot` and `RestoreSnapshot` at the Unreal boundary. They capture the core and the fractional millisecond together. Restore rejects a non-finite remainder or a value outside [0, 1) ms. The snapshots are in memory only.
+Use `SaveSnapshot` and `RestoreSnapshot` at the Unreal boundary. They capture the core and the fractional millisecond together. Restore rejects a non-finite remainder or a value outside [0, 1) ms. Disk persistence uses the same snapshot boundary.
 
 The [automation tests](../../RevA/Source/RevA/Private/Tests/RevASimulationTests.cpp) check tick dispatch, pause, isolated worlds and fractional saves. The replay drives the adapter with half-millisecond frames and compares full core snapshots against a separate simulation taking one integer step per interval. It restores halfway, while blocked and after completion. See the [test commands](build.md).
 
@@ -67,6 +67,18 @@ The character sends the subsystem's `GetAxeRecipe()` to `StartCraft` on F while 
 Snapshots include equipment, source requirements and remaining quantities. Restoring the source refreshes the trunk's collision and visibility together. Position, camera, recipe panel and transient messages are client state outside the snapshot. The [client test](../../RevA/Source/RevA/Private/Tests/RevACraftingTests.cpp) exercises the input path and the [core test](../../Simulation/tests/HarvestingTests.cpp) compares snapshots before and after harvest.
 
 The yard query scans four source actors. Measure representative workloads before choosing a spatial index for larger worlds.
+
+## M007 — disk persistence
+
+**Implemented.** [The save file adapter](../../RevA/Source/RevA/Private/RevASaveFile.cpp) writes the current snapshot synchronously on the game thread. Each map has a single manual save under `Saved/SaveGames`, using the map name with the Play In Editor prefix removed. K saves and L loads. No wall-clock time accrues between sessions.
+
+Schema 1 is a little-endian binary format on Win64. The 12-byte header contains the four bytes `REVA`, a 32-bit version and a 32-bit CRC of the payload. The payload contains elapsed signed 64-bit milliseconds, a double fractional remainder in [0, 1), five signed 64-bit inventory counts in item-enum order, equipment and active-job flags, then any job's reserved counts, output item and quantity, duration, progress and blocked flag. A 32-bit source count precedes records in ascending ID order. Each record contains a 64-bit ID, 8-bit item, signed 64-bit remaining and original quantities and an 8-bit axe requirement. Flags use one byte, either zero or one. Version 1 fixes the current five item identifiers.
+
+Reads are bounded to 1 MiB and 10,000 sources as defensive parser limits for this small format. They reject unknown versions, checksum errors, missing or trailing bytes, invalid item/count fields, repeated IDs and invalid flags or timing. The standalone `validateSnapshot` checks full-or-depleted sources, equipment ownership, nonempty reservations, progress below duration and available capacity for job output. The disk adapter requires the saved source definitions to match the live registered IDs, original quantities, items and tool requirements exactly. A changed layout or malformed record is rejected before presentation or simulation state changes. CRC detects accidental corruption. Save files are local and unauthenticated, and the generic core cannot establish the provenance of an arbitrary edited inventory with a recomputed checksum.
+
+Saving writes and flushes a temporary file, reads it back and compares the entire snapshot. A readable primary is moved to the backup before the temporary file is promoted. A corrupt primary can be replaced without overwriting the readable backup. Loading tries the primary first, then the backup. Failed reads leave live state unchanged and successful reads replace the entire snapshot once, broadcasting pickup changes so actors refresh visibility and collision. Interrupted promotion can leave the previous save in the backup. An uncommitted temporary file is ignored. Concurrent writes from separate sessions to the same slot, power-loss guarantees and schema migration are outside this prototype.
+
+Position, camera and transient UI remain outside the save. Fresh sessions start at Player Start. Loading an older standing tree while the player occupies its former footprint can require walking away. The simulation's blocked flag is persisted, but only automation currently changes it. See the [persistence tests](../../RevA/Source/RevA/Private/Tests/RevAPersistenceTests.cpp) for fresh-world reload, fractional time, stalled jobs, corruption and backup recovery.
 
 ## Later experiments
 
